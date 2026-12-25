@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Family savings</title>
-<meta name="claude:search" content="A household savings tracker dashboard. Shows net savings against a goal, a forecast, value by person and platform, and loans still to pay back, with forms to add savings, repayments and new platforms. Cobalt header over white panels, for phone and computer.">
+<meta name="claude:search" content="A household savings tracker dashboard. Shows net savings against a goal, a forecast, value by person and platform, and loans still to pay back, with forms to add savings, repayments and new platforms. A 3D scene shows each platform as a stack of gold coins. Cobalt header over white panels, for phone and computer.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#fff,#0a0d18);--zone:light-dark(#eef2ff,#111a2e);--panel:light-dark(#fff,#111a2e);
+--bg:light-dark(#fff,#0a0d18);--zone:light-dark(#eef2ff,#111a2e);--panel:light-dark(#fff,#16213a);
 --ink:light-dark(#0d1226,#eef1fb);--soft:light-dark(#505a78,#a9b3d0);--line:light-dark(#d5dcf2,#27324f);
 --hero:light-dark(#1240e0,#0f2fa3);--act:light-dark(#1240e0,#8aa5ff);--btn:light-dark(#1240e0,#3d63f0);
 --bad:light-dark(#b3261e,#ff9d94);
@@ -24,8 +24,8 @@ h1{font-size:22px}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:20px}p{margin:0
 .band{padding:clamp(28px,4vw,52px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
 .zone{background:var(--zone)}
 button,select,input{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--panel);padding:8px 16px;font-weight:500}
-button:hover{border-color:var(--act)}
+button{cursor:pointer;min-height:44px;border-radius:8px;transition:transform .15s,border-color .15s;border:1px solid var(--line);background:var(--panel);padding:8px 16px;font-weight:500}
+button:hover{border-color:var(--act)}button:active{transform:translateY(1px)}
 button.go{background:var(--btn);border-color:var(--btn);color:#fff}
 button.link{border:0;background:none;color:var(--act);padding:8px 0;text-align:left}
 button.link:hover{text-decoration:underline}
@@ -37,17 +37,24 @@ button:disabled{opacity:.6;cursor:default}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 [hidden]{display:none!important}
 
-header{background:var(--hero);color:#fff}
-header .band{padding-block:18px clamp(28px,4vw,48px)}
+header{background:radial-gradient(90% 110% at 78% 30%,light-dark(#3f6bff,#2450d8),transparent 65%),var(--hero);color:#fff}
+header .band{padding-block:18px 92px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:0 32px;align-items:center}
+.scene{position:relative}
+#scene{display:block;width:100%;height:clamp(300px,36vw,460px);cursor:grab;touch-action:pan-y}
+#scene:active{cursor:grabbing}
+#pick{position:absolute;left:0;top:0;pointer-events:none;background:#fff;color:#0d1226;border-radius:8px;padding:7px 12px;font-size:14px;line-height:1.35;width:max-content;max-width:210px;box-shadow:0 10px 26px #00103a66}
+#pick b{display:block;font-size:16px}
+#coin{text-align:center;font-size:14px;color:#dfe6ff}
 header button{background:transparent;border-color:#ffffff80;color:#fff}
 header button.go{background:#fff;border-color:#fff;color:#1240e0}
 header :focus-visible{outline-color:#fff}
 #sync{font-size:14px;color:#dfe6ff}
-.lead{margin:clamp(24px,4vw,44px) 0 0}
-.lead .big{font-size:clamp(46px,9vw,88px);letter-spacing:-.03em;margin:4px 0}
-.track{margin:26px 0 0}
-.bar{height:22px;border-radius:4px;background:#ffffff33;overflow:hidden}
-.bar i{display:block;height:100%;background:#fff;border-radius:0 4px 4px 0;min-width:3px}
+.lead{margin:24px 0 0}
+.lead .big{font-size:clamp(46px,7vw,84px);letter-spacing:-.03em;margin:4px 0}
+.track{margin:18px 0 0}
+.bar{height:24px;border-radius:6px;background:#00126055;box-shadow:inset 0 2px 5px #00103a80;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(#ffe9a8,#f2b632 55%,#c98a12);transition:width .9s cubic-bezier(.2,.8,.2,1);border-radius:0 4px 4px 0;min-width:3px}
 .ticks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:14px;color:#dfe6ff}
 .ticks span{border-right:2px solid #ffffffb0;padding:8px 8px 0 0;text-align:right}
 .ticks b{display:block;color:#fff;font-weight:600}
@@ -57,7 +64,12 @@ header :focus-visible{outline-color:#fff}
 .plan output{color:#fff;font-weight:600}
 input[type=range]{width:100%;height:44px;accent-color:#fff;margin:0;cursor:pointer}
 
-.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 32px}
+.top{padding-top:0}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:-56px;perspective:1100px}
+.kpi>div,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px #0a1a5c14,0 14px 34px #0a1a5c1f}
+.kpi>div{padding:20px;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(var(--z,0));transition:transform .25s ease-out,box-shadow .25s}
+.kpi>div:hover{box-shadow:0 2px 4px #0a1a5c14,0 26px 50px #0a1a5c33}
+.panel{padding:8px 22px 14px;margin-top:20px}.panel .head{margin-top:10px}.panel .item:last-child{border-bottom:0}
 .kpi .big{font-size:clamp(24px,2.8vw,34px);margin:2px 0}
 .two{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(28px,4vw,56px);align-items:start}
 .even{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -87,6 +99,7 @@ summary{cursor:pointer;color:var(--act);font-weight:500;padding:10px 0;font-size
 
 dialog{border:0;border-radius:10px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--panel);color:var(--ink);box-shadow:0 20px 60px #0006}
 dialog::backdrop{background:#060a18a6}
+dialog[open]{animation:rise .32s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{opacity:0;transform:perspective(900px) rotateX(-14deg) translateY(30px)}}
 form{padding:22px;display:grid;gap:16px}
 .f{display:grid;gap:5px;font-size:14px;font-weight:500}
 .f small{font-weight:400;color:var(--soft);font-size:13px}
@@ -101,8 +114,10 @@ form{padding:22px;display:grid;gap:16px}
 #toast button{background:none;border:0;color:inherit;text-decoration:underline;padding:0}
 #fab{display:none}
 #setup form{max-width:560px;padding:24px 0 0}
+@media(prefers-reduced-motion:reduce){*,dialog[open]{animation:none!important;transition:none!important}}
 @media(max-width:900px){.two,.even{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:repeat(2,minmax(0,1fr))}.plan p{grid-column:1/-1}.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){header .go{display:none}#fab{display:block;position:fixed;right:16px;bottom:16px;z-index:4;min-height:54px;border-radius:27px;padding:0 24px;box-shadow:0 6px 20px #0005}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}#scene{height:300px}}
+@media(max-width:600px){.kpi>div{padding:14px}header .go{display:none}#fab{display:block;position:fixed;right:16px;bottom:16px;z-index:4;min-height:54px;border-radius:27px;padding:0 24px;box-shadow:0 6px 20px #0005}
 main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:250px}.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -111,7 +126,8 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
   <div class="row"><div><h1>Family savings</h1><div id="sync" role="status"></div></div>
     <div class="row" id="tools" hidden><button id="refresh">Refresh</button><button id="settings">Settings</button><button class="go" data-open="add">Add entry</button></div></div>
   <div id="hero" hidden>
-    <div class="lead"><div>Net savings today, after money to pay back</div><div class="big" id="net"></div><div id="pct"></div></div>
+    <div class="stage"><div class="lead"><div>Net savings today, after money to pay back</div><div class="big" id="net"></div><div id="pct"></div></div>
+    <div class="scene" id="sceneBox"><canvas id="scene" role="img" aria-label="Savings drawn as stacks of coins, one stack for each platform. The same figures are listed under Savings by platform."></canvas><div id="pick" hidden></div><p id="coin"></p></div></div>
     <div class="track"><div class="bar"><i id="fill"></i></div><div class="ticks" id="ticks"></div></div>
     <div class="plan"><p id="forecast"></p>
       <label for="growth"><span>Yearly growth, assumed: <output id="growthOut"></output></span><input type="range" id="growth" min="0" max="18" step="0.5"></label>
@@ -120,7 +136,7 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
 </div></div></header>
 
 <main id="app" hidden>
-  <section class="band"><div class="in"><div class="kpi" id="kpi"></div></div></section>
+  <section class="band top"><div class="in"><div class="kpi" id="kpi"></div></div></section>
   <section class="band zone" id="todo" hidden><div class="in"><h2>Details to confirm</h2><div id="todoList"></div></div></section>
   <section class="band"><div class="in two">
     <div><h2>How savings have grown</h2><p class="soft" id="chartSub"></p>
@@ -248,11 +264,225 @@ function monthsTo(target, from, monthly, yearly) {
 }
 const monthAhead = (n) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + n, 1); };
 
+/* ---------- 3D coins ---------- */
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let shown = null, counter = 0;
+function countTo(end) {
+  const from = shown ?? end * 0.6, began = performance.now();
+  cancelAnimationFrame(counter);
+  shown = end;
+  if (still.matches || from === end || document.hidden) { $('net').textContent = inr(end); return; }
+  const tick = (now) => {
+    const k = Math.min(1, Math.max(0, (now - began) / 900));
+    $('net').textContent = inr(from + (end - from) * (1 - (1 - k) ** 3));
+    if (k < 1) counter = requestAnimationFrame(tick);
+  };
+  counter = requestAnimationFrame(tick);
+}
+
+let stacks = null, scene3d = null, loading = false; // stacks: [{ id, name, owner, silver, value }]
+function coins(t) {
+  stacks = t.each.filter((x) => x.value > 0).map((x) => ({ id: x.p.id, name: x.p.name, owner: x.p.owner, silver: x.p.type === 'Silver', value: x.value }));
+  $('sceneBox').hidden = !stacks.length;
+  if (scene3d) return scene3d.update();
+  if (loading || !stacks.length) return;
+  loading = true;
+  // The page works without this library: if it does not load, only the picture is left out.
+  const lib = document.createElement('script');
+  lib.src = 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js';
+  lib.integrity = 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O';
+  lib.crossOrigin = 'anonymous';
+  lib.onload = () => { try { scene3d = makeScene(window.THREE); scene3d.update(); } catch { lib.onerror(); } };
+  lib.onerror = () => { scene3d = { update() { $('sceneBox').hidden = true; } }; scene3d.update(); };
+  document.head.append(lib);
+}
+
+function makeScene(T) {
+  const canvas = $('scene'), pick = $('pick');
+  const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+  gl.shadowMap.enabled = true;
+  gl.shadowMap.type = T.PCFSoftShadowMap;
+  gl.toneMapping = T.ACESFilmicToneMapping;
+  const world = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 100), group = new T.Group();
+  world.add(group);
+
+  // Soft boxes around the scene give the metal something to reflect.
+  const room = new T.Scene();
+  room.add(new T.Mesh(new T.SphereGeometry(20), new T.MeshBasicMaterial({ color: 0x3a4a80, side: T.BackSide })));
+  for (const [x, y, z, w, h, b] of [[0, 12, 4, 14, 6, 5], [-11, 5, 4, 4, 9, 4], [11, 3, 7, 3, 8, 3], [0, 3, -12, 14, 3, 2]]) {
+    const lamp = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(b, b, b), side: T.DoubleSide }));
+    lamp.position.set(x, y, z); lamp.lookAt(0, 0, 0); room.add(lamp);
+  }
+  const pmrem = new T.PMREMGenerator(gl);
+  world.environment = pmrem.fromScene(room, 0.03).texture;
+  const sun = new T.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(-5, 11, 7); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+  world.add(sun);
+
+  // One coin, turned from a profile so that its edge is rounded and its face is sunken.
+  const R = 0.62, THICK = 0.135;
+  const profile = [[0, 0], [R - 0.03, 0], [R, 0.025], [R, 0.1], [R - 0.03, 0.125], [R - 0.1, 0.125], [R - 0.13, 0.108], [0, 0.108]].map(([x, y]) => new T.Vector2(x, y));
+  const shape = new T.LatheGeometry(profile, 48);
+  const metal = (color) => new T.MeshStandardMaterial({ color, metalness: 0.95, roughness: 0.27 });
+  const gold = metal(0xffb92e), silver = metal(0xe4eaf5);
+  const slabMat = new T.MeshPhysicalMaterial({ color: 0x2f5bff, roughness: 0.25, metalness: 0.1, clearcoat: 1 });
+
+  let piles = [], extent = { w: 6, h: 4 }, signature = '', unit = 0, chosen = null, angle = -0.45, pull = 0, held = null, visible = true, frame = 0, last = 0, clock = 0;
+  const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = new T.Vector3(1, 1, 1), v = new T.Vector3();
+
+  function clear() {
+    for (const o of [...group.children]) { group.remove(o); if (o.isInstancedMesh) o.dispose(); else o.geometry.dispose(); }
+  }
+  function update() {
+    if (!stacks.length) return;
+    const total = stacks.reduce((s, x) => s + x.value, 0);
+    const size = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 1e4, 1e5].map((k) => k * 1000).find((u) => total / u <= 150) || total / 150;
+    const same = size === unit;
+    unit = size;
+    $('coin').textContent = `Each coin is ${inr(unit)}. Drag to turn, tap a stack for its value.`;
+    const next = stacks.map((x) => [x.id, x.owner, x.silver, Math.max(1, Math.round(x.value / unit))].join()).join(';');
+    if (next === signature) { place(); return wake(); }
+    signature = next;
+    // Coins already on the pile stay; only new ones drop in.
+    const had = new Map(same ? piles.map((p) => [p.id, p.count]) : []);
+    clear();
+    piles = [];
+    // The person with the lower stacks stands in front, so nobody is hidden.
+    const peak = (n) => Math.max(...stacks.filter((x) => x.owner === n).map((x) => x.value));
+    const owners = people().filter((n) => stacks.some((x) => x.owner === n)).sort((a, b) => peak(a) - peak(b));
+    const gapX = 1.62, gapZ = 2.1, tallest = Math.max(...stacks.map((x) => Math.round(x.value / unit)), 1);
+    const step = Math.min(THICK, 4.4 / tallest);
+    let widest = 1;
+    owners.forEach((owner, r) => {
+      const mine = stacks.filter((x) => x.owner === owner).sort((a, b) => b.value - a.value);
+      const z = ((owners.length - 1) / 2 - r) * gapZ, w = mine.length * gapX + 0.2;
+      widest = Math.max(widest, w);
+      const s = new T.Shape(), hw = w / 2, hd = 0.86, c = 0.3;
+      s.moveTo(-hw + c, -hd); s.lineTo(hw - c, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + c); s.lineTo(hw, hd - c); s.quadraticCurveTo(hw, hd, hw - c, hd); s.lineTo(-hw + c, hd); s.quadraticCurveTo(-hw, hd, -hw, hd - c); s.lineTo(-hw, -hd + c); s.quadraticCurveTo(-hw, -hd, -hw + c, -hd);
+      const slab = new T.Mesh(new T.ExtrudeGeometry(s, { depth: 0.16, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3 }), slabMat);
+      slab.rotation.x = -Math.PI / 2; slab.position.set(0, -0.2, z); slab.receiveShadow = true; group.add(slab);
+      mine.forEach((x, i) => {
+        const count = Math.max(1, Math.round(x.value / unit)), old = had.get(x.id) || 0;
+        if (had.size && count > old) chosen = x.id; // point at the pile that just grew
+        const mesh = new T.InstancedMesh(shape, x.silver ? silver : gold, count);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        const pile = { id: x.id, mesh, count, step, x: (i - (mine.length - 1) / 2) * gapX, z, lift: 0,
+          bits: Array.from({ length: count }, (_, n) => ({ dx: Math.sin(n * 12.9 + i) * 0.035, dz: Math.cos(n * 7.3 + i) * 0.035, turn: n * 2.4, at: still.matches || n < old ? -1 : clock + 0.15 + i * 0.07 + r * 0.1 + (n - old) * 0.035 })) };
+        mesh.userData.pile = pile;
+        piles.push(pile); group.add(mesh);
+      });
+    });
+    extent = { w: Math.max(widest, owners.length * gapZ), h: tallest * step };
+    if (!piles.some((p) => p.id === chosen)) chosen = [...piles].sort((a, b) => b.count - a.count)[0].id;
+    fit(); place(); wake();
+  }
+  function place() {
+    for (const p of piles) {
+      p.bits.forEach((b, n) => {
+        const k = b.at < 0 ? 1 : Math.min(1, Math.max(0, (clock - b.at) / 0.55));
+        const fall = 1 - k * k; // speeds up like a real drop
+        e.set(fall * 1.1, b.turn + fall * 3, fall * 0.7); q.setFromEuler(e);
+        m.compose(v.set(p.x + b.dx, n * p.step + fall * 7 + p.lift, p.z + b.dz), q, k ? one : v.clone().set(0, 0, 0));
+        if (!k) m.makeScale(0, 0, 0);
+        p.mesh.setMatrixAt(n, m);
+      });
+      p.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  function fit() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    gl.setSize(w, h, false);
+    cam.aspect = w / h;
+    const half = Math.tan((cam.fov * Math.PI) / 360);
+    const dist = Math.max((extent.w * 0.56) / (half * cam.aspect), (extent.h * 0.5 + 1.7) / half) + 1.6;
+    const tilt = 0.42;
+    cam.position.set(0, extent.h * 0.42 + Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+    cam.lookAt(0, extent.h * 0.42, 0);
+    cam.updateProjectionMatrix();
+  }
+  function label() {
+    const p = piles.find((x) => x.id === chosen), data = p && stacks.find((x) => x.id === chosen);
+    pick.hidden = !data;
+    if (!data) return;
+    const text = `${inr(data.value)}|${data.owner}: ${data.name}`;
+    if (pick.dataset.text !== text) {
+      pick.dataset.text = text; pick.textContent = '';
+      const b = document.createElement('b'); b.textContent = inr(data.value);
+      pick.append(b, `${data.owner}: ${data.name}`);
+    }
+    v.set(p.x, p.count * p.step + p.lift + 0.2, p.z).applyMatrix4(group.matrixWorld).project(cam);
+    const w = canvas.clientWidth, h = canvas.clientHeight, pw = pick.offsetWidth, ph = pick.offsetHeight;
+    const x = Math.max(0, Math.min(w - pw, ((v.x + 1) / 2) * w - pw / 2)), y = Math.max(0, ((1 - v.y) / 2) * h - ph - 6);
+    pick.style.transform = `translate(${x}px,${y}px)`;
+  }
+  function draw(now) {
+    frame = 0;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now; clock += dt;
+    let moving = false;
+    for (const p of piles) {
+      const goalLift = p.id === chosen ? 0.16 : 0;
+      if (Math.abs(p.lift - goalLift) > 0.002) { p.lift = still.matches ? goalLift : p.lift + (goalLift - p.lift) * Math.min(1, dt * 9); moving = true; }
+      if (p.bits[p.count - 1].at + 0.7 > clock) moving = true;
+    }
+    if (moving || still.matches) place();
+    if (!held && !still.matches) pull *= 0.985; // drifts back to the front after a drag
+    angle = -0.32 + (still.matches ? 0 : Math.sin(clock * 0.35) * 0.3) + pull;
+    group.rotation.y = angle;
+    group.updateMatrixWorld();
+    gl.render(world, cam);
+    label();
+    if (!still.matches) wake();
+  }
+  function wake() { if (!frame && visible && !document.hidden) { if (!last || performance.now() - last > 200) last = performance.now(); frame = requestAnimationFrame(draw); } }
+
+  const ray = new T.Raycaster(), at = new T.Vector2();
+  function hit(ev) {
+    const b = canvas.getBoundingClientRect();
+    at.set(((ev.clientX - b.left) / b.width) * 2 - 1, 1 - ((ev.clientY - b.top) / b.height) * 2);
+    ray.setFromCamera(at, cam);
+    for (const p of piles) p.mesh.computeBoundingSphere();
+    const found = ray.intersectObjects(piles.map((p) => p.mesh))[0];
+    if (found) { chosen = found.object.userData.pile.id; wake(); }
+  }
+  canvas.addEventListener('pointerdown', (ev) => { held = { x: ev.clientX, pull }; hit(ev); });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (held) { pull = held.pull + (ev.clientX - held.x) * 0.009; wake(); } else if (ev.pointerType === 'mouse') hit(ev);
+  });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { held = null; });
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); $('sceneBox').hidden = true; });
+  canvas.addEventListener('webglcontextrestored', () => { $('sceneBox').hidden = false; wake(); });
+  const box = new ResizeObserver(() => { fit(); wake(); });
+  box.observe(canvas);
+  const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); });
+  seen.observe(canvas);
+  document.addEventListener('visibilitychange', wake);
+  return { update };
+}
+
+/* The summary cards lean towards the mouse. */
+$('kpi').addEventListener('pointermove', (ev) => {
+  const card = ev.target.closest('#kpi > div');
+  for (const c of $('kpi').children) if (c !== card) c.removeAttribute('style');
+  if (!card || still.matches || ev.pointerType !== 'mouse') return;
+  const b = card.getBoundingClientRect();
+  card.style.setProperty('--ry', ((ev.clientX - b.left) / b.width - 0.5) * 14 + 'deg');
+  card.style.setProperty('--rx', (0.5 - (ev.clientY - b.top) / b.height) * 12 + 'deg');
+  card.style.setProperty('--z', '14px');
+});
+$('kpi').addEventListener('pointerleave', () => { for (const c of $('kpi').children) c.removeAttribute('style'); });
+
 /* ---------- Drawing the page ---------- */
 let series = [];
 function render() {
   const t = totals();
-  $('net').textContent = inr(t.net);
+  countTo(t.net);
+  coins(t);
   const pct = (t.net / goal()) * 100;
   $('pct').textContent = `${pct.toFixed(1)}% of the ${short(goal())} goal, ${short(Math.max(0, goal() - t.net))} to go`;
   $('fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
@@ -283,7 +513,7 @@ function render() {
   $('plans').innerHTML = people().map((name) => {
     const own = t.each.filter((x) => x.p.owner === name);
     if (!own.length) return '';
-    return `<div><div class="row head"><h3><i class="dot" style="background:${colour(name)}"></i>${esc(name)}</h3><h3>${inr(own.reduce((s, x) => s + x.value, 0))}</h3></div>${own.map(planRow).join('')}</div>`;
+    return `<div class="panel"><div class="row head"><h3><i class="dot" style="background:${colour(name)}"></i>${esc(name)}</h3><h3>${inr(own.reduce((s, x) => s + x.value, 0))}</h3></div>${own.map(planRow).join('')}</div>`;
   }).join('') || '<p class="empty">No platforms yet.</p>';
 
   $('loans').innerHTML = db.loans.map((l) => {
