@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Family savings</title>
-<meta name="claude:search" content="A household savings tracker dashboard. Shows net savings against a goal, a forecast, value by person and platform, and loans still to pay back, with forms to add savings, repayments and new platforms. A 3D scene shows each platform as a stack of gold coins. Cobalt header over white panels, for phone and computer.">
+<meta name="claude:search" content="A household savings tracker dashboard. Shows net savings against a goal, a forecast, value by person and platform, share holdings with profit and loss, and loans still to pay back, with forms to add savings, repayments and new platforms. A 3D scene shows each platform as a stack of gold coins. Cobalt header over white panels, for phone and computer.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
@@ -13,7 +13,7 @@
 --bg:light-dark(#fff,#0a0d18);--zone:light-dark(#eef2ff,#111a2e);--panel:light-dark(#fff,#16213a);
 --ink:light-dark(#0d1226,#eef1fb);--soft:light-dark(#505a78,#a9b3d0);--line:light-dark(#d5dcf2,#27324f);
 --hero:light-dark(#1240e0,#0f2fa3);--act:light-dark(#1240e0,#8aa5ff);--btn:light-dark(#1240e0,#3d63f0);
---bad:light-dark(#b3261e,#ff9d94);
+--bad:light-dark(#b3261e,#ff9d94);--good:light-dark(#0b7038,#63d698);
 --p0:light-dark(#1240e0,#5b82ff);--p1:light-dark(#e0701a,#d9731f);--p2:light-dark(#0e8f7e,#159a88);--p3:light-dark(#a03a8c,#c25bad)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -94,6 +94,9 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
 th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}th{font-weight:600}
 summary{cursor:pointer;color:var(--act);font-weight:500;padding:10px 0;font-size:14px}
+.up{color:var(--good)}.down{color:var(--bad)}.up,.down{font-weight:600}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 32px;margin-top:20px}.sum .big{font-size:clamp(22px,2.4vw,30px);margin:2px 0}
+.item details{grid-column:1/-1}.item summary{padding:6px 0}.item details .item:last-child{border:0}
 .empty{padding:22px 0;color:var(--soft)}
 .note{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:12px 16px;font-size:14px}
 
@@ -107,6 +110,7 @@ form{padding:22px;display:grid;gap:16px}
 .kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kinds button{padding:8px 6px;font-size:14px;line-height:1.2}
 .kinds button[aria-pressed=true]{background:var(--zone);border:2px solid var(--act);color:var(--act)}
+.kinds [data-kind=trade]{grid-column:1/-1}
 #found{display:grid;gap:6px;max-height:230px;overflow:auto}
 #found button{text-align:left;font-size:14px;font-weight:400;flex:none}
 .err{color:var(--bad);font-size:14px;font-weight:500}
@@ -115,7 +119,7 @@ form{padding:22px;display:grid;gap:16px}
 #fab{display:none}
 #setup form{max-width:560px;padding:24px 0 0}
 @media(prefers-reduced-motion:reduce){*,dialog[open]{animation:none!important;transition:none!important}}
-@media(max-width:900px){.two,.even{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:repeat(2,minmax(0,1fr))}.plan p{grid-column:1/-1}.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.two,.even{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:repeat(2,minmax(0,1fr))}.plan p{grid-column:1/-1}.kpi,.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}#scene{height:300px}}
 @media(max-width:600px){.kpi>div{padding:14px}header .go{display:none}#fab{display:block;position:fixed;right:16px;bottom:16px;z-index:4;min-height:54px;border-radius:27px;padding:0 24px;box-shadow:0 6px 20px #0005}
 main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:250px}.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -145,7 +149,8 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
     <div><h2>Where it is saved</h2><p class="soft">Current value by type</p><div class="mix" id="mix"></div></div>
   </div></section>
   <section class="band zone"><div class="in"><div class="row"><h2>Savings by platform</h2><button data-open="plan">Add platform</button></div><div class="two even" id="plans"></div></div></section>
-  <section class="band"><div class="in two even">
+  <section class="band" id="shares"><div class="in"><div class="row"><h2>Shares</h2><button data-open="trade">Add shares</button></div><p class="soft" id="shareSub"></p><div class="sum" id="shareSum"></div><div class="two even" id="holdings"></div></div></section>
+  <section class="band zone"><div class="in two even">
     <div><div class="row"><h2>To pay back</h2><button data-open="loan">Add loan</button></div><div id="loans"></div></div>
     <div><h2>Your entries</h2><p class="soft">Monthly instalments are counted on their own. This list holds everything you added by hand.</p><div id="log"></div></div>
   </div></section>
@@ -180,20 +185,22 @@ const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const day = (s) => (isDate(s) ? parse(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No date');
 const month = (d) => d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
 const inr = (n) => (Math.round(n) < 0 ? '−' : '') + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+const price = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const short = (n) => {
   const a = Math.abs(n), f = (x) => String(+x.toFixed(2));
   return (n < 0 ? '−' : '') + '₹' + (a >= 1e7 ? f(a / 1e7) + ' Cr' : a >= 1e5 ? f(a / 1e5) + ' L' : Math.round(a).toLocaleString('en-IN'));
 };
 
 /* ---------- Calculations ---------- */
-let db = { plans: [], entries: [], loans: [], settings: [] };
+let db = { plans: [], entries: [], loans: [], trades: [], settings: [] };
 let nav = store.get('nav') || {}; // scheme -> { from, at, rows: [[date, price], ...] }
+let quotes = store.get('quotes') || {}; // 'NSE:INFY' -> { price, prev, at }
 
 const setting = (id, fallback) => { const s = db.settings.find((x) => x.id === id); return s && s.value !== '' ? s.value : fallback; };
 const goal = () => Number(setting('goal', 1e7)) || 1e7;
 const people = () => {
   const names = String(setting('people', '')).split(',').map((s) => s.trim()).filter(Boolean);
-  for (const r of [...db.plans, ...db.loans]) if (r.owner && !names.includes(r.owner)) names.push(r.owner);
+  for (const r of [...db.plans, ...db.loans, ...db.trades]) if (r.owner && !names.includes(r.owner)) names.push(r.owner);
   return names;
 };
 const colour = (name) => `var(--p${Math.min(people().indexOf(name), 3)})`;
@@ -242,12 +249,53 @@ function worth(plan, on) {
   return { put, value, live, known, priced: live ? rows[now][0] : '' };
 }
 
+/* Shares held on a date, by person and company, at average cost. `low` is the smallest number
+   held at any point, so a value below 0 means more was sold than bought. */
+const symbolOf = (t) => t.exchange + ':' + t.code;
+function holdings(on, trades = db.trades) {
+  const all = new Map();
+  const order = (t) => t.date + (t.side === 'sell' ? 2 : 1);
+  for (const t of trades.filter((x) => isDate(x.date) && x.date <= on).sort((a, b) => (order(a) < order(b) ? -1 : 1))) {
+    const key = t.owner + '|' + symbolOf(t);
+    const h = all.get(key) || { key, owner: t.owner, exchange: t.exchange, code: t.code, name: '', qty: 0, cost: 0, booked: 0, low: 0, trades: [] };
+    h.name = t.name || h.name || t.code;
+    if (t.side === 'sell') {
+      const part = h.qty > 0 ? Math.min(1, t.quantity / h.qty) * h.cost : 0;
+      h.booked += t.quantity * t.price - part;
+      h.cost -= part; h.qty -= t.quantity;
+    } else { h.cost += t.quantity * t.price; h.qty += t.quantity; }
+    h.low = Math.min(h.low, h.qty);
+    h.trades.push(t);
+    all.set(key, h);
+  }
+  // Past share prices are not available, so earlier dates use the amount paid.
+  for (const h of all.values()) {
+    const q = on >= today() ? quotes[symbolOf(h)] : null;
+    h.live = !!q && h.qty > 0;
+    h.quote = q;
+    h.value = h.live ? h.qty * q.price : h.cost;
+    h.day = h.live && q.prev > 0 ? h.qty * (q.price - q.prev) : 0;
+  }
+  return [...all.values()];
+}
+
+/* Every platform, plus one line for each person's shares. */
+function items(on) {
+  const list = db.plans.map((p) => ({ p, ...worth(p, on) }));
+  const held = holdings(on).filter((h) => h.qty > 0);
+  for (const owner of new Set(held.map((h) => h.owner))) {
+    const own = held.filter((h) => h.owner === owner), sum = (k) => own.reduce((s, h) => s + h[k], 0);
+    list.push({ p: { id: 'shares|' + owner, name: 'Shares', owner, type: 'Shares', monthly: 0 }, put: sum('cost'), value: sum('value'), live: own.some((h) => h.live), shares: own.length });
+  }
+  return list;
+}
+
 const paidBack = (loan) => db.entries.filter((e) => e.kind === 'repay' && e.target === loan.id).reduce((s, e) => s + Number(e.amount), 0);
 const owing = (loan) => Math.max(0, loan.amount - paidBack(loan));
 const active = (p) => isDate(p.start) && (!isDate(p.end) || p.end >= today());
 
 function totals() {
-  const each = db.plans.map((p) => ({ p, ...worth(p, today()) }));
+  const each = items(today());
   const value = each.reduce((s, x) => s + x.value, 0);
   const put = each.reduce((s, x) => s + x.put, 0);
   const owed = db.loans.reduce((s, l) => s + owing(l), 0);
@@ -529,11 +577,54 @@ function render() {
     <div class="r"><b class="num">${e.kind === 'missed' ? '' : inr(e.amount)}</b><div><button class="link" style="min-height:32px;padding:2px 0;font-size:14px" data-edit="entry" data-id="${esc(e.id)}" aria-label="Edit ${esc(nameOf(e.target))} entry">Edit</button></div></div></div>`;
   $('log').innerHTML = (log.slice(0, 8).map(line).join('') || '<p class="empty">Nothing added yet.</p>') + (log.length > 8 ? `<details><summary>Show ${log.length - 8} older</summary>${log.slice(8).map(line).join('')}</details>` : '');
 
+  renderShares();
   buildSeries();
   drawChart();
 }
 
+const move = (n, base) => `<span class="${n < 0 ? 'down' : 'up'}">${n < 0 ? '▼' : '▲'} ${inr(Math.abs(n))}${base > 0 ? ` (${((Math.abs(n) / base) * 100).toFixed(1)}%)` : ''}</span>`;
+const verdict = (n, [up, down], base) => `<span class="${n < 0 ? 'down' : 'up'}">${n < 0 ? '▼ ' + down : '▲ ' + up}${base > 0 ? ` ${((Math.abs(n) / base) * 100).toFixed(1)}%` : ''}</span>`;
+
+let oldCode = false; // the Sheet still runs a Code.gs from before shares were added
+function renderShares() {
+  const all = holdings(today()), held = all.filter((h) => h.qty > 0);
+  const sum = (list, k) => list.reduce((s, h) => s + h[k], 0);
+  const checked = Math.min(...held.filter((h) => h.live).map((h) => h.quote.at));
+  $('shareSub').textContent = oldCode ? 'Your Google Sheet runs an older copy of the code. Update it in Apps Script to use shares.'
+    : !all.length ? 'Add each company you hold, with the number of shares and your average buy price. Its value then counts in your total savings.'
+    : isFinite(checked) ? `Prices checked ${new Date(checked).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. They can be up to 20 minutes behind the market.`
+    : PREVIEW ? 'Shown at cost. Live prices start once your Sheet is connected.' : held.length ? 'Waiting for prices. Shares are shown at cost until then.' : 'You hold no shares now.';
+  const value = sum(held, 'value'), cost = sum(held, 'cost'), gain = value - cost, booked = sum(all, 'booked'), live = held.some((h) => h.live), change = sum(held, 'day');
+  $('shareSum').innerHTML = !all.length ? '' : [
+    ['Value now', inr(value), `${inr(cost)} paid`],
+    ['Profit or loss', live ? inr(gain) : 'No price yet', live ? verdict(gain, ['Profit', 'Loss'], cost) : 'needs live prices'],
+    ['Change today', live ? inr(change) : 'No price yet', live ? verdict(change, ['Up', 'Down'], value - change) : 'needs live prices'],
+    ['From shares sold', inr(booked), booked ? verdict(booked, ['Profit', 'Loss']) : 'nothing booked yet'],
+  ].map(([a, b, c]) => `<div><div>${a}</div><div class="big">${b}</div><div class="soft">${c}</div></div>`).join('');
+  $('holdings').innerHTML = people().map((name) => {
+    const own = all.filter((h) => h.owner === name).sort((a, b) => b.value - a.value);
+    return own.length ? `<div class="panel"><div class="row head"><h3><i class="dot" style="background:${colour(name)}"></i>${esc(name)}</h3><h3>${inr(sum(own.filter((h) => h.qty > 0), 'value'))}</h3></div>${own.map(shareRow).join('')}</div>` : '';
+  }).join('');
+}
+function shareRow(h) {
+  const q = h.quote, sold = !(h.qty > 0);
+  const now = sold ? 'All sold' : h.live ? `${price(q.price)} now${q.prev > 0 ? `, ${q.price < q.prev ? 'down' : 'up'} ${Math.abs((q.price / q.prev - 1) * 100).toFixed(1)}% today` : ''}` : PREVIEW ? 'Shown at cost' : 'No price found yet. Check the symbol.';
+  const button = (side, text) => `<button class="link" data-side="${side}" data-key="${esc(h.key)}">${text}</button>`;
+  return `<div class="item"><div><b>${esc(h.name)}</b><div class="soft">${sold ? '' : `${h.qty.toLocaleString('en-IN')} shares, ${price(h.cost / h.qty)} average. `}${esc(symbolOf(h).replace('BOM', 'BSE'))}</div><div class="soft">${now}</div></div>
+    <div class="r">${sold ? '' : `<b class="num">${inr(h.value)}</b>${h.live ? `<div class="num" style="font-size:14px">${move(h.value - h.cost, h.cost)}</div>` : ''}<div class="soft num">${inr(h.cost)} paid</div>`}${h.booked ? `<div class="soft num">${inr(Math.abs(h.booked))} ${h.booked < 0 ? 'loss' : 'profit'} on sales</div>` : ''}</div>
+    <div class="acts">${button('buy', 'Buy more')}${sold ? '' : button('sell', 'Sell')}</div>
+    <details data-keep="${esc(h.key)}" ${openRows.has(h.key) ? 'open' : ''}><summary>${h.trades.length} ${h.trades.length === 1 ? 'trade' : 'trades'}</summary>${[...h.trades].reverse().map((t) =>
+      `<div class="item"><div>${t.side === 'sell' ? 'Sold' : 'Bought'} ${t.quantity.toLocaleString('en-IN')} at ${price(t.price)}<div class="soft">${day(t.date)}${t.note ? '. ' + esc(t.note) : ''}</div></div><div class="acts" style="grid-column:auto"><button class="link" data-edit="trade" data-id="${esc(t.id)}">Edit</button></div></div>`).join('')}</details></div>`;
+}
+const openRows = new Set(); // trade lists left open, so an update does not close them
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.keep; if (k) openRows[e.target.open ? 'add' : 'delete'](k); }, true);
+
 function planRow(x) {
+  if (x.shares) {
+    return `<div class="item"><div><b>Shares</b><div class="soft">${x.shares} ${x.shares === 1 ? 'company' : 'companies'}</div><div class="soft">${x.live ? 'Live prices' : 'Shown at cost'}</div></div>
+      <div class="r"><b class="num">${inr(x.value)}</b>${x.live ? `<div class="num" style="font-size:14px">${move(x.value - x.put, x.put)}</div><div class="soft num">${inr(x.put)} put in</div>` : ''}</div>
+      <div class="acts"><button class="link" data-go="shares">See shares</button></div></div>`;
+  }
   const p = x.p, gain = x.value - x.put;
   const pays = p.monthly ? `${inr(p.monthly)} a month from ${isDate(p.start) ? month(parse(p.start)) : 'no start date'}${isDate(p.end) ? ' to ' + month(parse(p.end)) : ''}` : 'One-time and extra amounts';
   const state = x.live ? `Live, price of ${day(x.priced)}` : x.known ? `Value updated ${day(x.known.date)}` : p.scheme ? 'Waiting for prices, shown at cost' : 'Shown at cost';
@@ -556,7 +647,7 @@ function forecast(t) {
 
 function buildSeries() {
   const now = today();
-  const first = [...db.plans.filter((p) => p.monthly > 0).map((p) => p.start), ...db.entries.filter((e) => e.kind !== 'repay').map((e) => e.date)].filter(isDate).sort()[0];
+  const first = [...db.plans.filter((p) => p.monthly > 0).map((p) => p.start), ...db.entries.filter((e) => e.kind !== 'repay').map((e) => e.date), ...db.trades.map((t) => t.date)].filter(isDate).sort()[0];
   series = [];
   if (!first || first > now) return;
   const start = parse(first);
@@ -564,7 +655,7 @@ function buildSeries() {
     const end = iso(new Date(start.getFullYear(), start.getMonth() + i + 1, 0));
     const on = end < now ? end : now;
     const by = {}, put = {};
-    for (const p of db.plans) { const w = worth(p, on); by[p.owner] = (by[p.owner] || 0) + w.value; put[p.owner] = (put[p.owner] || 0) + w.put; }
+    for (const { p, ...w } of items(on)) { by[p.owner] = (by[p.owner] || 0) + w.value; put[p.owner] = (put[p.owner] || 0) + w.put; }
     series.push({ on, by, put, sum: Object.values(by).reduce((a, b) => a + b, 0) });
     if (end >= now) break;
   }
@@ -572,10 +663,10 @@ function buildSeries() {
 
 let geo = null;
 function drawChart() {
-  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, names = people().filter((n) => db.plans.some((p) => p.owner === n));
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, names = people().filter((n) => [...db.plans, ...db.trades].some((p) => p.owner === n));
   $('tip').hidden = true;
   if (!W) return;
-  $('chartSub').textContent = 'Value at each month end, before loans. Platforms with no live price are shown at cost.';
+  $('chartSub').textContent = 'Value at each month end, before loans. Platforms with no live price are shown at cost' + (db.trades.length ? ', and so are shares before today.' : '.');
   $('key').innerHTML = names.map((n) => `<span><i class="dot" style="background:${colour(n)}"></i>${esc(n)}</span>`).join('');
   if (series.length < 2) { svg.innerHTML = `<text x="0" y="40">The chart starts after the first month.</text>`; geo = null; $('years').innerHTML = ''; return; }
   const max = Math.max(...series.map((s) => s.sum), 1);
@@ -634,8 +725,9 @@ async function call(action, data = {}, conn = cfg) {
   return body.result;
 }
 const clean = (d) => {
-  for (const t of ['plans', 'entries', 'loans', 'settings']) d[t] ||= [];
+  for (const t of ['plans', 'entries', 'loans', 'trades', 'settings']) d[t] ||= [];
   for (const p of d.plans) { p.monthly = Number(p.monthly) || 0; p.scheme = String(p.scheme || ''); }
+  for (const t of d.trades) { t.quantity = Number(t.quantity) || 0; t.price = Number(t.price) || 0; t.code = String(t.code); }
   for (const r of [...d.entries, ...d.loans]) r.amount = Number(r.amount) || 0;
   return d;
 };
@@ -648,14 +740,17 @@ async function refresh() {
   const before = writes;
   say('Updating…');
   try {
-    const fresh = clean(await call('load'));
+    const loaded = await call('load');
+    const old = !loaded.trades;
+    const fresh = clean(loaded);
     if (before !== writes) return refresh();
     db = fresh;
+    oldCode = old;
     store.set('db', db);
     showSliders();
     render();
-    const failed = await prices();
-    say(failed ? `Updated ${clock()}. Prices did not load for ${failed} ${failed === 1 ? 'fund' : 'funds'}.` : `Updated ${clock()}`);
+    const [failed, noQuotes] = await Promise.all([prices(), shareprices()]);
+    say(noQuotes ? `Updated ${clock()}. Share prices did not load. ${noQuotes}` : failed ? `Updated ${clock()}. Prices did not load for ${failed} ${failed === 1 ? 'fund' : 'funds'}.` : `Updated ${clock()}`);
   } catch (e) {
     say(`Could not reach your Sheet, showing the last saved figures. ${e.message}`);
   }
@@ -680,6 +775,12 @@ async function prices() {
   store.set('nav', nav);
   render();
   return failed;
+}
+
+/* Returns the error text, or '' when all is well. */
+async function shareprices() {
+  if (PREVIEW || !db.trades.length) return '';
+  try { quotes = await call('quotes'); store.set('quotes', quotes); render(); return ''; } catch (e) { return e.message; }
 }
 
 function put(table, row) {
@@ -727,18 +828,27 @@ const FORMS = {
     { id: 'start', label: 'First instalment date', type: 'date', small: 'Later instalments use the same day of the month.' },
     { id: 'end', label: 'Last instalment date (only if stopped)', type: 'date' }, { id: 'scheme', label: 'Fund for live value', fund: true }, F.note] },
 };
-const TABLES = { entry: 'entries', loan: 'loans', plan: 'plans' };
+FORMS.trade = { tab: 'Buy or sell shares', title: 'Buy or sell shares', table: 'trades', fields: () => [
+  { id: 'side', label: 'Type', options: [['buy', 'Buy, or shares I already hold'], ['sell', 'Sell']] }, { id: 'owner', label: 'Account of', options: people().map((p) => [p, p]) },
+  { id: 'exchange', label: 'Exchange', options: [['NSE', 'NSE'], ['BOM', 'BSE']] },
+  { id: 'code', label: 'Share symbol', type: 'text', required: true, small: 'As in your broker app. NSE uses letters, such as INFY. BSE uses a 6-digit number, such as 500209.' },
+  { id: 'name', label: 'Company name (optional)', type: 'text' }, { id: 'quantity', label: 'Number of shares', type: 'number', min: 1, required: true },
+  { id: 'price', label: 'Price for each share (₹)', type: 'number', min: 0, required: true, small: 'For shares you already hold, use your average buy price. For bonus shares, use 0.' },
+  { id: 'date', label: 'Date', type: 'date', required: true, value: today, small: 'If you bought on many days, the first date is fine.' }, F.note] };
+/* A message if these trades would sell more shares than were held at the time. */
+const oversold = (trades) => { const h = holdings('9999-12-31', trades).find((x) => x.low < 0); return h ? `This would sell more ${h.name} shares than ${h.owner} held at that time.` : ''; };
+const TABLES = { entry: 'entries', loan: 'loans', plan: 'plans', trade: 'trades' };
 let form = null; // { kind, table, row, isNew }
 
-function openForm(kind, row = null, target = '') {
-  form = { kind, table: FORMS[kind].table || 'entries', isNew: !row, row: row ? { ...row } : { id: newId(), target } };
+function openForm(kind, row = null, target = '', preset = {}) {
+  form = { kind, table: FORMS[kind].table || 'entries', isNew: !row, row: row ? { ...row } : { id: newId(), target, ...preset } };
   drawForm();
   if (!$('dlg').open) $('dlg').showModal();
 }
 function drawForm(message = '') {
   const spec = FORMS[form.kind], fields = spec.fields();
   const none = fields.find((f) => f.options && !f.options.length);
-  $('form').innerHTML = `<div class="row"><h3 id="dlgTitle">${form.isNew ? spec.title : 'Edit: ' + esc(form.row.name || nameOf(form.row.target))}</h3><button type="button" data-close>Close</button></div>
+  $('form').innerHTML = `<div class="row"><h3 id="dlgTitle">${form.isNew ? spec.title : 'Edit: ' + esc(form.row.name || form.row.code || nameOf(form.row.target))}</h3><button type="button" data-close>Close</button></div>
     ${form.isNew ? `<div class="kinds">${Object.entries(FORMS).map(([k, f]) => `<button type="button" data-kind="${k}" aria-pressed="${k === form.kind}">${f.tab}</button>`).join('')}</div>` : ''}
     ${spec.hint ? `<p class="soft">${spec.hint}</p>` : ''}
     ${none ? `<p>${none.id === 'owner' ? 'Add the names of the people in Settings first.' : 'There is nothing to choose here yet.'}</p>` : fields.map(field).join('') + `<div class="err" id="fErr" role="alert">${esc(message)}</div>
@@ -780,11 +890,12 @@ $('form').addEventListener('click', async (e) => {
   else if (b.id === 'unpick') { form.row.scheme = form.row.schemeName = ''; $('picked').innerHTML = picked(); }
   else if (b.dataset.scheme) { form.row.scheme = b.dataset.scheme; form.row.schemeName = b.textContent; $('picked').innerHTML = picked(); $('found').textContent = ''; }
   else if (b.id === 'copyLink') copyLink();
-  else if (b.id === 'leave') { store.del('cfg'); store.del('db'); store.del('nav'); location.reload(); }
+  else if (b.id === 'leave') { store.del('cfg'); store.del('db'); store.del('nav'); store.del('quotes'); location.reload(); }
   else if ('delete' in b.dataset) {
     const { table, row } = form, old = db[table].find((r) => r.id === row.id);
     const used = table !== 'entries' && db.entries.filter((x) => x.target === row.id).length;
     if (used) { $('fErr').textContent = `Delete its ${used} ${used === 1 ? 'entry' : 'entries'} under "Your entries" first.${table === 'plans' ? ' If you only stopped paying, set a last instalment date.' : ''}`; return; }
+    if (table === 'trades') { const bad = oversold(db.trades.filter((x) => x.id !== row.id)); if (bad) { $('fErr').textContent = `Not deleted. ${bad}`; return; } }
     b.disabled = true;
     try { await remove(table, row.id); $('dlg').close(); toast('Deleted', () => save(table, old)); } catch (err) { b.disabled = false; $('fErr').textContent = 'Not deleted. ' + err.message; }
   }
@@ -805,7 +916,13 @@ $('form').addEventListener('submit', async (e) => {
     if (row.monthly > 0 && !row.start) return fail('start', 'Fill in the first instalment date.');
     if (row.end && row.start && row.end < row.start) return fail('end', 'The last instalment date is before the first one.');
   }
-  if (form.table === 'entries' && row.date > today()) return fail('date', 'The date is in the future.');
+  if (form.kind === 'trade') {
+    row.code = row.code.toUpperCase().replace(/^(NSE|BSE|BOM):/, '').replace(/\s/g, '');
+    if (row.exchange === 'BOM' ? !/^\d{6}$/.test(row.code) : !/^(?=.*[A-Z])[A-Z0-9&-]{1,20}$/.test(row.code)) return fail('code', row.exchange === 'BOM' ? 'A BSE symbol is a 6-digit number, such as 500209.' : 'An NSE symbol has letters, such as INFY.');
+    const bad = oversold([...db.trades.filter((t) => t.id !== row.id), row]);
+    if (bad) return fail('quantity', bad);
+  }
+  if (['entries', 'trades'].includes(form.table) && row.date > today()) return fail('date', 'The date is in the future.');
   if (form.kind === 'repay') {
     const loan = db.loans.find((l) => l.id === row.target), old = db.entries.find((x) => x.id === row.id && x.target === row.target);
     const left = owing(loan) + (old ? old.amount : 0);
@@ -820,6 +937,7 @@ $('form').addEventListener('submit', async (e) => {
     $('dlg').close();
     toast('Saved', before ? () => save(form.table, before) : () => remove(form.table, row.id));
     if (form.table === 'plans' && !PREVIEW) prices();
+    if (form.table === 'trades') shareprices().then((e) => { if (e) say('Share prices did not load. ' + e); });
   } catch (err) {
     if ($('fSave')) { $('fSave').disabled = false; $('fSave').textContent = 'Save'; $('fErr').textContent = 'Not saved, try again. ' + err.message; }
   }
@@ -882,8 +1000,13 @@ for (const id of ['growth', 'extra']) {
   $(id).addEventListener('change', () => save('settings', { id, value: Number($(id).value) }).catch((e) => toast('Not saved. ' + e.message)));
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-open],[data-edit]');
+  const b = e.target.closest('[data-open],[data-edit],[data-side],[data-go]');
   if (!b) return;
+  if (b.dataset.go) return $(b.dataset.go).scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+  if (b.dataset.side) {
+    const h = holdings(today()).find((x) => x.key === b.dataset.key);
+    return h && openForm('trade', null, '', { side: b.dataset.side, owner: h.owner, exchange: h.exchange, code: h.code, name: h.name });
+  }
   if (b.dataset.open) return openForm(b.dataset.open, null, b.dataset.target);
   const row = db[TABLES[b.dataset.edit]].find((r) => r.id === b.dataset.id);
   if (row) openForm(b.dataset.edit === 'entry' ? row.kind : b.dataset.edit, row);
