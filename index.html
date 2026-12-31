@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Family savings</title>
-<meta name="claude:search" content="A household savings tracker dashboard. Shows net savings against a goal, a forecast, value by person and platform, share holdings with profit and loss, and loans still to pay back, with forms to add savings, repayments and new platforms. A 3D scene shows each platform as a stack of gold coins. Cobalt header over white panels, for phone and computer.">
+<meta name="claude:search" content="A household savings tracker dashboard. Shows net savings against a goal, a forecast, value by person and platform, share holdings with profit and loss, and loans still to pay back, plus a house page for instalments, expenses and the home loan, with forms to add savings, repayments and new platforms. A 3D scene shows each platform as a stack of gold coins. Cobalt header over white panels, for phone and computer.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
@@ -97,6 +97,15 @@ summary{cursor:pointer;color:var(--act);font-weight:500;padding:10px 0;font-size
 .up{color:var(--good)}.down{color:var(--bad)}.up,.down{font-weight:600}
 .sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 32px;margin-top:20px}.sum .big{font-size:clamp(22px,2.4vw,30px);margin:2px 0}
 .item details{grid-column:1/-1}.item summary{padding:6px 0}.item details .item:last-child{border:0}
+#pages{display:flex;gap:4px;background:#00126040;border-radius:10px;padding:4px}
+#pages a{color:#fff;text-decoration:none;padding:9px 20px;border-radius:7px;font-weight:500;min-height:42px}
+#pages a:hover{background:#ffffff22}#pages a[aria-current]{background:#fff;color:#1240e0}
+#houseBar{display:flex;gap:2px}#houseBar i{border-radius:0}#houseBar .loan{background:linear-gradient(#e6f6ff,#8fd3ff 55%,#4aa7e6)}
+#houseKey{margin-top:12px}.dot.own{background:#f2b632}.dot.loan{background:#8fd3ff}.dot.rest{background:#001260}
+#house3d{display:block;width:100%;height:clamp(300px,34vw,430px);cursor:grab;touch-action:pan-y}
+#houseStep{text-align:center;font-size:14px;color:#dfe6ff;max-width:52ch;margin:auto}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}.chips button[aria-pressed=true]{border:2px solid var(--act);color:var(--act);background:var(--zone)}
+button.link.small{min-height:32px;padding:2px 0;font-size:14px}
 .empty{padding:22px 0;color:var(--soft)}
 .note{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:12px 16px;font-size:14px}
 
@@ -106,7 +115,9 @@ dialog[open]{animation:rise .32s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{o
 form{padding:22px;display:grid;gap:16px}
 .f{display:grid;gap:5px;font-size:14px;font-weight:500}
 .f small{font-weight:400;color:var(--soft);font-size:13px}
-.f input,.f select{font-size:16px;font-weight:400;min-height:46px;border:1px solid light-dark(#8a94b3,#55628a);border-radius:6px;background:var(--bg);padding:8px 12px;width:100%}
+.f textarea{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;min-height:170px;resize:vertical;white-space:pre;overflow:auto}
+.f input,.f select{font-size:16px;min-height:46px}
+.f input,.f select,.f textarea{color:inherit;font-weight:400;border:1px solid light-dark(#8a94b3,#55628a);border-radius:6px;background:var(--bg);padding:8px 12px;width:100%}
 .kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kinds button{padding:8px 6px;font-size:14px;line-height:1.2}
 .kinds button[aria-pressed=true]{background:var(--zone);border:2px solid var(--act);color:var(--act)}
@@ -120,16 +131,17 @@ form{padding:22px;display:grid;gap:16px}
 #setup form{max-width:560px;padding:24px 0 0}
 @media(prefers-reduced-motion:reduce){*,dialog[open]{animation:none!important;transition:none!important}}
 @media(max-width:900px){.two,.even{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:repeat(2,minmax(0,1fr))}.plan p{grid-column:1/-1}.kpi,.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}#scene{height:300px}}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}#scene,#house3d{height:300px}}
 @media(max-width:600px){.kpi>div{padding:14px}header .go{display:none}#fab{display:block;position:fixed;right:16px;bottom:16px;z-index:4;min-height:54px;border-radius:27px;padding:0 24px;box-shadow:0 6px 20px #0005}
 main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:250px}.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <header><div class="band"><div class="in">
-  <div class="row"><div><h1>Family savings</h1><div id="sync" role="status"></div></div>
-    <div class="row" id="tools" hidden><button id="refresh">Refresh</button><button id="settings">Settings</button><button class="go" data-open="add">Add entry</button></div></div>
-  <div id="hero" hidden>
+  <div class="row"><div><h1 id="title">Family savings</h1><div id="sync" role="status"></div></div>
+    <nav id="pages" aria-label="Pages" hidden><a href="#savings" data-to="savings">Savings</a><a href="#house" data-to="house">House</a></nav>
+    <div class="row" id="tools" hidden><button id="refresh">Refresh</button><button id="settings">Settings</button><button class="go" data-main data-open="add">Add entry</button></div></div>
+  <div id="hero" data-page="savings" hidden>
     <div class="stage"><div class="lead"><div>Net savings today, after money to pay back</div><div class="big" id="net"></div><div id="pct"></div></div>
     <div class="scene" id="sceneBox"><canvas id="scene" role="img" aria-label="Savings drawn as stacks of coins, one stack for each platform. The same figures are listed under Savings by platform."></canvas><div id="pick" hidden></div><p id="coin"></p></div></div>
     <div class="track"><div class="bar"><i id="fill"></i></div><div class="ticks" id="ticks"></div></div>
@@ -137,9 +149,15 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
       <label for="growth"><span>Yearly growth, assumed: <output id="growthOut"></output></span><input type="range" id="growth" min="0" max="18" step="0.5"></label>
       <label for="extra"><span>Extra each month: <output id="extraOut"></output></span><input type="range" id="extra" min="0" max="100000" step="1000"></label></div>
   </div>
+  <div data-page="house" hidden>
+    <div class="stage"><div class="lead"><div>Paid towards the house price</div><div class="big" id="housePaid"></div><div id="housePct"></div>
+      <p id="houseAbout" style="margin:14px 0;color:#dfe6ff"></p><button id="houseEdit">Edit house details</button></div>
+      <div id="houseBox"><canvas id="house3d" role="img" aria-label="A model house that builds up as more of the price is paid."></canvas><p id="houseStep"></p></div></div>
+    <div class="track"><div class="bar" id="houseBar"></div><div class="key" id="houseKey"></div></div>
+  </div>
 </div></div></header>
 
-<main id="app" hidden>
+<main id="app" data-page="savings" hidden>
   <section class="band top"><div class="in"><div class="kpi" id="kpi"></div></div></section>
   <section class="band zone" id="todo" hidden><div class="in"><h2>Details to confirm</h2><div id="todoList"></div></div></section>
   <section class="band"><div class="in two">
@@ -149,10 +167,21 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
     <div><h2>Where it is saved</h2><p class="soft">Current value by type</p><div class="mix" id="mix"></div></div>
   </div></section>
   <section class="band zone"><div class="in"><div class="row"><h2>Savings by platform</h2><button data-open="plan">Add platform</button></div><div class="two even" id="plans"></div></div></section>
-  <section class="band" id="shares"><div class="in"><div class="row"><h2>Shares</h2><button data-open="trade">Add shares</button></div><p class="soft" id="shareSub"></p><div class="sum" id="shareSum"></div><div class="two even" id="holdings"></div></div></section>
+  <section class="band" id="shares"><div class="in"><div class="row"><h2>Shares</h2><div class="row"><button id="bulk">Paste a list</button><button data-open="trade">Add shares</button></div></div><p class="soft" id="shareSub"></p><div class="sum" id="shareSum"></div><div class="two even" id="holdings"></div></div></section>
   <section class="band zone"><div class="in two even">
     <div><div class="row"><h2>To pay back</h2><button data-open="loan">Add loan</button></div><div id="loans"></div></div>
     <div><h2>Your entries</h2><p class="soft">Monthly instalments are counted on their own. This list holds everything you added by hand.</p><div id="log"></div></div>
+  </div></section>
+</main>
+
+<main id="houseApp" data-page="house" hidden>
+  <section class="band top"><div class="in"><div class="kpi" id="houseKpi"></div></div></section>
+  <section class="band zone"><div class="in"><p class="note" id="houseOld" hidden style="margin-bottom:20px">Your Google Sheet runs an older copy of the code. Update it in Apps Script to save house entries.</p>
+    <div class="row"><h2>House entries</h2><div class="row"><button data-open="houseCost">Add expense</button><button class="go" data-open="housePay">Add instalment</button></div></div>
+    <div class="chips" id="houseFilter"></div><div class="panel" id="houseLog" style="margin-top:0;padding-top:14px"></div></div></section>
+  <section class="band"><div class="in two even">
+    <div><h2>Other expenses</h2><p class="soft">Paperwork and other costs on top of the price</p><div class="mix" id="houseCosts"></div></div>
+    <div><div class="row"><h2>Home loan</h2><button data-open="houseEmi">Add bank payment</button></div><div id="houseLoan"></div><h2 style="margin-top:36px">Total cost</h2><div id="houseSum"></div></div>
   </div></section>
 </main>
 
@@ -163,7 +192,7 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
   <label class="f" for="cKey">Key<input id="cKey" type="password" autocomplete="off" required></label><div class="err" id="cErr" role="alert"></div><button class="go">Connect</button></form>
 </div></main>
 
-<button id="fab" class="go" data-open="add" hidden>Add entry</button>
+<button id="fab" class="go" data-main data-open="add" hidden>Add entry</button>
 <dialog id="dlg" aria-labelledby="dlgTitle"><form id="form" novalidate></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
@@ -192,7 +221,7 @@ const short = (n) => {
 };
 
 /* ---------- Calculations ---------- */
-let db = { plans: [], entries: [], loans: [], trades: [], settings: [] };
+let db = { plans: [], entries: [], loans: [], trades: [], house: [], settings: [] };
 let nav = store.get('nav') || {}; // scheme -> { from, at, rows: [[date, price], ...] }
 let quotes = store.get('quotes') || {}; // 'NSE:INFY' -> { price, prev, at }
 
@@ -328,6 +357,18 @@ function countTo(end) {
   counter = requestAnimationFrame(tick);
 }
 
+/* The page works without this library: if it does not load, only the pictures are left out. */
+let library = null;
+const three = () => library ??= new Promise((done, fail) => {
+  const lib = document.createElement('script');
+  lib.src = 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js';
+  lib.integrity = 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O';
+  lib.crossOrigin = 'anonymous';
+  lib.onload = () => done(window.THREE);
+  lib.onerror = fail;
+  document.head.append(lib);
+});
+
 let stacks = null, scene3d = null, loading = false; // stacks: [{ id, name, owner, silver, value }]
 function coins(t) {
   stacks = t.each.filter((x) => x.value > 0).map((x) => ({ id: x.p.id, name: x.p.name, owner: x.p.owner, silver: x.p.type === 'Silver', value: x.value }));
@@ -335,25 +376,18 @@ function coins(t) {
   if (scene3d) return scene3d.update();
   if (loading || !stacks.length) return;
   loading = true;
-  // The page works without this library: if it does not load, only the picture is left out.
-  const lib = document.createElement('script');
-  lib.src = 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js';
-  lib.integrity = 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O';
-  lib.crossOrigin = 'anonymous';
-  lib.onload = () => { try { scene3d = makeScene(window.THREE); scene3d.update(); } catch { lib.onerror(); } };
-  lib.onerror = () => { scene3d = { update() { $('sceneBox').hidden = true; } }; scene3d.update(); };
-  document.head.append(lib);
+  three().then((T) => { scene3d = makeScene(T); scene3d.update(); })
+    .catch(() => { scene3d = { update() { $('sceneBox').hidden = true; } }; scene3d.update(); });
 }
 
-function makeScene(T) {
-  const canvas = $('scene'), pick = $('pick');
+/* A renderer, camera and lights, the same for both pictures. */
+function studio(T, canvas) {
   const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
   gl.setPixelRatio(Math.min(devicePixelRatio, 2));
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = T.PCFSoftShadowMap;
   gl.toneMapping = T.ACESFilmicToneMapping;
-  const world = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 100), group = new T.Group();
-  world.add(group);
+  const world = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
 
   // Soft boxes around the scene give the metal something to reflect.
   const room = new T.Scene();
@@ -369,6 +403,12 @@ function makeScene(T) {
   sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   world.add(sun);
+  return { gl, world, cam };
+}
+
+function makeScene(T) {
+  const canvas = $('scene'), pick = $('pick'), { gl, world, cam } = studio(T, canvas), group = new T.Group();
+  world.add(group);
 
   // One coin, turned from a profile so that its edge is rounded and its face is sunken.
   const R = 0.62, THICK = 0.135;
@@ -514,16 +554,19 @@ function makeScene(T) {
 }
 
 /* The summary cards lean towards the mouse. */
-$('kpi').addEventListener('pointermove', (ev) => {
-  const card = ev.target.closest('#kpi > div');
-  for (const c of $('kpi').children) if (c !== card) c.removeAttribute('style');
-  if (!card || still.matches || ev.pointerType !== 'mouse') return;
-  const b = card.getBoundingClientRect();
-  card.style.setProperty('--ry', ((ev.clientX - b.left) / b.width - 0.5) * 14 + 'deg');
-  card.style.setProperty('--rx', (0.5 - (ev.clientY - b.top) / b.height) * 12 + 'deg');
-  card.style.setProperty('--z', '14px');
-});
-$('kpi').addEventListener('pointerleave', () => { for (const c of $('kpi').children) c.removeAttribute('style'); });
+for (const row of document.querySelectorAll('.kpi')) {
+  const flat = (except) => { for (const c of row.children) if (c !== except) c.removeAttribute('style'); };
+  row.addEventListener('pointermove', (ev) => {
+    const card = ev.target.closest('.kpi > div');
+    flat(card);
+    if (!card || still.matches || ev.pointerType !== 'mouse') return;
+    const b = card.getBoundingClientRect();
+    card.style.setProperty('--ry', ((ev.clientX - b.left) / b.width - 0.5) * 14 + 'deg');
+    card.style.setProperty('--rx', (0.5 - (ev.clientY - b.top) / b.height) * 12 + 'deg');
+    card.style.setProperty('--z', '14px');
+  });
+  row.addEventListener('pointerleave', () => flat());
+}
 
 /* ---------- Drawing the page ---------- */
 let series = [];
@@ -578,6 +621,7 @@ function render() {
   $('log').innerHTML = (log.slice(0, 8).map(line).join('') || '<p class="empty">Nothing added yet.</p>') + (log.length > 8 ? `<details><summary>Show ${log.length - 8} older</summary>${log.slice(8).map(line).join('')}</details>` : '');
 
   renderShares();
+  renderHouse();
   buildSeries();
   drawChart();
 }
@@ -610,7 +654,7 @@ function shareRow(h) {
   const q = h.quote, sold = !(h.qty > 0);
   const now = sold ? 'All sold' : h.live ? `${price(q.price)} now${q.prev > 0 ? `, ${q.price < q.prev ? 'down' : 'up'} ${Math.abs((q.price / q.prev - 1) * 100).toFixed(1)}% today` : ''}` : PREVIEW ? 'Shown at cost' : 'No price found yet. Check the symbol.';
   const button = (side, text) => `<button class="link" data-side="${side}" data-key="${esc(h.key)}">${text}</button>`;
-  return `<div class="item"><div><b>${esc(h.name)}</b><div class="soft">${sold ? '' : `${h.qty.toLocaleString('en-IN')} shares, ${price(h.cost / h.qty)} average. `}${esc(symbolOf(h).replace('BOM', 'BSE'))}</div><div class="soft">${now}</div></div>
+  return `<div class="item"><div><b>${esc(h.name)}</b><div class="soft">${sold ? '' : `${h.qty.toLocaleString('en-IN')} ${h.qty === 1 ? 'share' : 'shares'}, ${price(h.cost / h.qty)} average. `}${esc(symbolOf(h).replace('BOM', 'BSE'))}</div><div class="soft">${now}</div></div>
     <div class="r">${sold ? '' : `<b class="num">${inr(h.value)}</b>${h.live ? `<div class="num" style="font-size:14px">${move(h.value - h.cost, h.cost)}</div>` : ''}<div class="soft num">${inr(h.cost)} paid</div>`}${h.booked ? `<div class="soft num">${inr(Math.abs(h.booked))} ${h.booked < 0 ? 'loss' : 'profit'} on sales</div>` : ''}</div>
     <div class="acts">${button('buy', 'Buy more')}${sold ? '' : button('sell', 'Sell')}</div>
     <details data-keep="${esc(h.key)}" ${openRows.has(h.key) ? 'open' : ''}><summary>${h.trades.length} ${h.trades.length === 1 ? 'trade' : 'trades'}</summary>${[...h.trades].reverse().map((t) =>
@@ -713,6 +757,168 @@ $('chart').addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, Arrow
 const sizer = new ResizeObserver(() => drawChart());
 sizer.observe($('chart'));
 
+/* ---------- House ---------- */
+const HOUSE_KIND = { payment: 'Instalment', expense: 'Expense', emi: 'Paid to the bank' };
+let oldHouse = false; // the Sheet still runs a Code.gs from before the House page
+let houseFilter = 'all';
+function houseTotals() {
+  const sum = (test, k = 'amount') => db.house.filter(test).reduce((s, e) => s + e[k], 0);
+  const cost = Number(setting('housePrice', 0)) || 0;
+  const loan = sum((e) => e.kind === 'payment' && e.method === 'Home loan');
+  const own = sum((e) => e.kind === 'payment') - loan;
+  const other = sum((e) => e.kind === 'expense'), bank = sum((e) => e.kind === 'emi'), principal = sum((e) => e.kind === 'emi', 'principal');
+  return { cost, loan, own, paid: own + loan, left: Math.max(0, cost - own - loan), other, bank, principal, interest: bank - principal, owed: loan - principal };
+}
+function renderHouse() {
+  const h = houseTotals(), pct = h.cost ? (h.paid / h.cost) * 100 : 0;
+  const ready = setting('houseReady', ''), name = setting('houseName', '');
+  $('housePaid').textContent = inr(h.paid);
+  $('housePct').textContent = !h.cost ? 'Add the house price to see what is left to pay.'
+    : `${pct.toFixed(1)}% of the ${inr(h.cost)} price, ${h.paid > h.cost ? inr(h.paid - h.cost) + ' over the price' : inr(h.left) + ' left to pay'}`;
+  $('houseAbout').textContent = [name, 'under construction', isDate(ready) ? `expected ${month(parse(ready))}` : ''].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase());
+  const part = (v) => (h.cost ? Math.max(0, Math.min(100, (v / Math.max(h.cost, h.paid)) * 100)) : 0);
+  $('houseBar').innerHTML = (h.own ? `<i style="width:${part(h.own)}%"></i>` : '') + (h.loan ? `<i class="loan" style="width:${part(h.loan)}%"></i>` : '');
+  $('houseKey').innerHTML = `<span><i class="dot own"></i>Own money ${inr(h.own)}</span><span><i class="dot loan"></i>Home loan ${inr(h.loan)}</span><span><i class="dot rest"></i>Left to pay ${inr(h.left)}</span>`;
+  $('houseKpi').innerHTML = [
+    ['Left to pay', short(h.left), 'of the house price'],
+    ['Other expenses', short(h.other), 'on top of the price'],
+    ['Home loan left', short(h.owed), h.loan ? `of ${short(h.loan)} the bank has paid` : 'no loan payment yet'],
+    ['From your own pocket', short(h.own + h.other + h.bank), 'instalments, expenses and bank payments'],
+  ].map(([a, b, c]) => `<div><div>${a}</div><div class="big">${esc(b)}</div><div class="soft">${esc(c)}</div></div>`).join('');
+
+  const groups = {};
+  for (const e of db.house) if (e.kind === 'expense') groups[e.category || 'Other'] = (groups[e.category || 'Other'] || 0) + e.amount;
+  const top = Math.max(...Object.values(groups), 1);
+  $('houseCosts').innerHTML = Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+    `<div><div class="row"><span>${esc(k)}</span><b class="num">${inr(v)}</b></div><div class="t"><i style="width:${(v / top) * 100}%"></i></div></div>`).join('') || '<p class="empty">No expenses yet. Add paperwork, registration and other costs here.</p>';
+  $('houseSum').innerHTML = `<table><tbody>${[['House price', h.cost], ['Other expenses so far', h.other], ['Loan interest and charges so far', h.interest], ['Total cost of the house so far', h.cost + h.other + h.interest]].map(([a, b], i) =>
+    i === 3 ? `<tr><th>${a}</th><th class="num">${inr(b)}</th></tr>` : `<tr><td>${a}</td><td class="num">${inr(b)}</td></tr>`).join('')}</tbody></table>`;
+  $('houseLoan').innerHTML = `<table><tbody>${[['Paid to the builder by the bank', h.loan], ['Paid to the bank by you', h.bank], ['of that, loan amount', h.principal], ['of that, interest and charges', h.interest]].map(([a, b]) => `<tr><td>${a}</td><td class="num">${inr(b)}</td></tr>`).join('')}<tr><th>Loan left to pay back</th><th class="num">${inr(h.owed)}</th></tr></tbody></table>`;
+
+  $('houseOld').hidden = !oldHouse;
+  const list = db.house.filter((e) => houseFilter === 'all' || e.kind === houseFilter).sort((a, b) => (a.date < b.date ? 1 : -1));
+  $('houseFilter').innerHTML = [['all', 'All'], ['payment', 'Instalments'], ['expense', 'Expenses'], ['emi', 'Bank payments']].map(([k, t]) => `<button data-filter="${k}" aria-pressed="${k === houseFilter}">${t}</button>`).join('');
+  const line = (e) => `<div class="item"><div><b>${esc(e.kind === 'expense' ? e.category || 'Expense' : HOUSE_KIND[e.kind] || e.kind)}</b>
+    <div class="soft">${esc([day(e.date), e.method, e.paidBy && `paid by ${e.paidBy}`].filter(Boolean).join(', '))}${e.kind === 'emi' && e.principal ? `, ${inr(e.principal)} off the loan` : ''}</div>${e.note ? `<div class="soft">${esc(e.note)}</div>` : ''}</div>
+    <div class="r"><b class="num">${inr(e.amount)}</b><div><button class="link small" data-edit="house" data-id="${esc(e.id)}" aria-label="Edit ${esc(day(e.date))} entry">Edit</button></div></div></div>`;
+  $('houseLog').innerHTML = (list.length ? `<p class="soft">${list.length} ${list.length === 1 ? 'entry' : 'entries'}${houseFilter === 'all' ? '' : `, ${inr(list.reduce((s, e) => s + e.amount, 0))} in all`}</p>` : '') +
+    (list.slice(0, 12).map(line).join('') || '<p class="empty">Nothing here yet. Add the instalments you have already paid, with their dates.</p>') +
+    (list.length > 12 ? `<details><summary>Show ${list.length - 12} older</summary>${list.slice(12).map(line).join('')}</details>` : '');
+  drawHouse(pct);
+}
+
+/* ---------- Pages ---------- */
+let page = 'savings';
+function showPage() {
+  page = location.hash === '#house' ? 'house' : 'savings';
+  for (const el of document.querySelectorAll('[data-page]')) el.hidden = el.dataset.page !== page;
+  for (const a of $('pages').children) a.toggleAttribute('aria-current', a.dataset.to === page);
+  document.title = page === 'house' ? 'Our house' : 'Family savings';
+  $('title').textContent = document.title;
+  for (const b of document.querySelectorAll('[data-main]')) b.dataset.open = page === 'house' ? 'housePay' : 'add';
+  if (page === 'house') drawHouse();
+}
+addEventListener('hashchange', () => { if (!$('tools').hidden) { showPage(); scrollTo(0, 0); } });
+
+/* ---------- 3D house ---------- */
+let house3d = null, houseLoading = false, housePart = 0;
+function drawHouse(pct = housePart) {
+  housePart = pct;
+  if (house3d) return house3d.update(pct);
+  if (houseLoading || page !== 'house') return;
+  houseLoading = true;
+  three().then((T) => { house3d = makeHouse(T); house3d.update(housePart); })
+    .catch(() => { house3d = { update() { $('houseBox').hidden = true; } }; house3d.update(); });
+}
+function makeHouse(T) {
+  const canvas = $('house3d'), { gl, world, cam } = studio(T, canvas), group = new T.Group();
+  world.add(group);
+  const paint = (color, roughness = 0.7) => new T.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.3 });
+  const wall = paint(0xf0dfc0), concrete = paint(0x98a1b5), roof = paint(0xc4431c, 0.6), wood = paint(0x7a4522), leaf = paint(0x1f7a3c), grass = paint(0x3f9d4b);
+  const glass = new T.MeshPhysicalMaterial({ color: 0x9fd4ff, roughness: 0.08, metalness: 0.2, clearcoat: 1 });
+  const line = new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.38 });
+  const box = (w, h, d, x, y, z, mat) => ({ geo: new T.BoxGeometry(w, h, d), at: [x, y + h / 2, z], mat });
+  const gable = () => {
+    const s = new T.Shape(); s.moveTo(-1.95, 0); s.lineTo(1.95, 0); s.lineTo(0, 1.35); s.closePath();
+    const geo = new T.ExtrudeGeometry(s, { depth: 5.0, bevelEnabled: false });
+    geo.translate(0, 0, -2.5); geo.rotateY(Math.PI / 2);
+    return { geo, at: [0, 3.5, 0], mat: roof };
+  };
+  const pane = (x, y, w = 0.7) => box(w, 0.75, 0.08, x, y, 1.62, glass);
+  const tree = (x, z, k) => [box(0.14 * k, 0.5 * k, 0.14 * k, x, 0, z, wood), { geo: new T.ConeGeometry(0.5 * k, 1.3 * k, 20), at: [x, 1.1 * k, z], mat: leaf }];
+  // In building order. Each step stands for a tenth of the price.
+  const steps = [
+    [box(4.8, 0.25, 3.5, 0, 0, 0, concrete)],
+    [box(4.4, 1.5, 0.16, 0, 0.25, -1.5, wall), box(0.16, 1.5, 3.1, -2.12, 0.25, 0, wall)],
+    [box(0.16, 1.5, 3.1, 2.12, 0.25, 0, wall), box(4.4, 1.5, 0.16, 0, 0.25, 1.5, wall)],
+    [box(4.7, 0.16, 3.5, 0, 1.75, 0, concrete)],
+    [box(4.4, 1.5, 0.16, 0, 1.91, -1.5, wall), box(0.16, 1.5, 3.1, -2.12, 1.91, 0, wall)],
+    [box(0.16, 1.5, 3.1, 2.12, 1.91, 0, wall), box(4.4, 1.5, 0.16, 0, 1.91, 1.5, wall)],
+    [box(4.7, 0.12, 3.5, 0, 3.41, 0, concrete)],
+    [gable(), box(0.42, 1.1, 0.42, 1.3, 3.7, -0.75, concrete)],
+    [pane(-1.35, 0.7), pane(1.35, 0.7), pane(-1.35, 2.3), pane(0, 2.3, 0.9), pane(1.35, 2.3)],
+    [box(0.75, 1.15, 0.1, 0, 0.25, 1.62, wood), ...tree(-3.1, 1.1, 1), ...tree(3.1, -0.4, 1.25), ...tree(3.0, 1.5, 0.75)],
+  ];
+  const ground = new T.Mesh(new T.CylinderGeometry(4.3, 4.3, 0.22, 64), grass);
+  ground.position.y = -0.11; ground.receiveShadow = true; group.add(ground);
+  const parts = steps.flatMap((list, n) => list.map(({ geo, at, mat }) => {
+    const mesh = new T.Mesh(geo, mat), ghost = new T.LineSegments(new T.EdgesGeometry(geo, 25), line);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.set(...at); ghost.position.set(...at);
+    mesh.visible = false;
+    group.add(mesh, ghost);
+    return { n, y: at[1], mesh, ghost, at: -1 };
+  }));
+  let built = 0, clock = 0, last = 0, frame = 0, visible = true, pull = 0, held = null;
+  function update(pct) {
+    const done = Math.min(steps.length, Math.floor(pct / 10 + 1e-9));
+    parts.forEach((p) => {
+      const on = p.n < done;
+      if (on && !p.mesh.visible) p.at = still.matches ? -1 : clock + 0.2 + (p.n - Math.min(built, p.n)) * 0.22;
+      p.mesh.visible = on; p.ghost.visible = !on;
+    });
+    built = done;
+    $('houseStep').textContent = `${done} of 10 parts built. One part appears for every 10% of the price you pay. It does not show the builder's real progress.`;
+    wake();
+  }
+  function fit() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    gl.setSize(w, h, false);
+    cam.aspect = w / h;
+    const half = Math.tan((cam.fov * Math.PI) / 360), dist = Math.max(4.7 / (half * cam.aspect), 3.6 / half) + 1.6;
+    cam.position.set(0, 1.45 + Math.sin(0.34) * dist, Math.cos(0.34) * dist);
+    cam.lookAt(0, 1.45, 0);
+    cam.updateProjectionMatrix();
+  }
+  function draw(now) {
+    frame = 0;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now; clock += dt;
+    for (const p of parts) {
+      const k = p.at < 0 ? 1 : Math.min(1, Math.max(0, (clock - p.at) / 0.6));
+      p.mesh.position.y = p.y + (1 - k) ** 3 * 5;
+      p.mesh.scale.setScalar(k ? 1 : 0.0001);
+    }
+    if (!held && !still.matches) pull *= 0.99;
+    group.rotation.y = -0.55 + (still.matches ? 0 : Math.sin(clock * 0.3) * 0.35) + pull;
+    gl.render(world, cam);
+    if (!still.matches) wake();
+  }
+  function wake() { if (!frame && visible && !document.hidden) { if (!last || performance.now() - last > 200) last = performance.now(); frame = requestAnimationFrame(draw); } }
+  canvas.addEventListener('pointerdown', (ev) => { held = { x: ev.clientX, pull }; });
+  canvas.addEventListener('pointermove', (ev) => { if (held) { pull = held.pull + (ev.clientX - held.x) * 0.009; wake(); } });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { held = null; });
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); $('houseBox').hidden = true; });
+  canvas.addEventListener('webglcontextrestored', () => { $('houseBox').hidden = false; wake(); });
+  const size = new ResizeObserver(() => { fit(); wake(); });
+  size.observe(canvas);
+  const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); });
+  seen.observe(canvas);
+  document.addEventListener('visibilitychange', wake);
+  return { update };
+}
+
 /* ---------- Google Sheet ---------- */
 const PREVIEW = window.PREVIEW || null;
 let cfg = store.get('cfg');
@@ -725,7 +931,8 @@ async function call(action, data = {}, conn = cfg) {
   return body.result;
 }
 const clean = (d) => {
-  for (const t of ['plans', 'entries', 'loans', 'trades', 'settings']) d[t] ||= [];
+  for (const t of ['plans', 'entries', 'loans', 'trades', 'house', 'settings']) d[t] ||= [];
+  for (const e of d.house) { e.amount = Number(e.amount) || 0; e.principal = Number(e.principal) || 0; }
   for (const p of d.plans) { p.monthly = Number(p.monthly) || 0; p.scheme = String(p.scheme || ''); }
   for (const t of d.trades) { t.quantity = Number(t.quantity) || 0; t.price = Number(t.price) || 0; t.code = String(t.code); }
   for (const r of [...d.entries, ...d.loans]) r.amount = Number(r.amount) || 0;
@@ -741,11 +948,11 @@ async function refresh() {
   say('Updating…');
   try {
     const loaded = await call('load');
-    const old = !loaded.trades;
+    const old = !loaded.trades, noHouse = !loaded.house;
     const fresh = clean(loaded);
     if (before !== writes) return refresh();
     db = fresh;
-    oldCode = old;
+    oldCode = old; oldHouse = noHouse;
     store.set('db', db);
     showSliders();
     render();
@@ -835,9 +1042,28 @@ FORMS.trade = { tab: 'Buy or sell shares', title: 'Buy or sell shares', table: '
   { id: 'name', label: 'Company name (optional)', type: 'text' }, { id: 'quantity', label: 'Number of shares', type: 'number', min: 1, required: true },
   { id: 'price', label: 'Price for each share (₹)', type: 'number', min: 0, required: true, small: 'For shares you already hold, use your average buy price. For bonus shares, use 0.' },
   { id: 'date', label: 'Date', type: 'date', required: true, value: today, small: 'If you bought on many days, the first date is fine.' }, F.note] };
+const payer = () => ({ id: 'paidBy', label: 'Paid by', options: [...people(), 'Both of us'].map((p) => [p, p]) });
+const HOUSE_COSTS = ['Paperwork and legal', 'Stamp duty', 'Registration', 'GST', 'Home loan charges', 'Brokerage', 'Maintenance deposit', 'Interior and furniture', 'Other'];
+Object.assign(FORMS, {
+  housePay: { group: 'house', tab: 'Instalment', title: 'House instalment', table: 'house', entry: 'payment', fields: () => [F.amount('Amount (₹)'), F.date('Date paid'),
+    { id: 'method', label: 'Paid with', options: ['Cash', 'Bank transfer or cheque', 'Home loan'].map((x) => [x, x]) }, payer(), F.note],
+    hint: 'Money that goes to the builder as part of the house price. Choose Home loan when the bank paid the builder.' },
+  houseCost: { group: 'house', tab: 'Expense', title: 'House expense', table: 'house', entry: 'expense', fields: () => [
+    { id: 'category', label: 'Expense for', options: HOUSE_COSTS.map((x) => [x, x]) }, F.amount('Amount (₹)'), F.date('Date paid'),
+    { id: 'method', label: 'Paid with', options: ['Cash', 'Bank transfer or cheque'].map((x) => [x, x]) }, payer(), F.note], hint: 'Costs on top of the house price.' },
+  houseEmi: { group: 'house', tab: 'Bank payment', title: 'Payment to the bank', table: 'house', entry: 'emi', fields: () => [F.amount('Amount paid to the bank (₹)'),
+    { id: 'principal', label: 'Part that reduces the loan (₹)', type: 'number', min: 0, required: true, value: () => 0, small: 'Called principal on the bank statement. Use 0 if you pay only interest for now.' }, F.date('Date paid'), payer(), F.note],
+    hint: 'Your EMI or interest on the home loan. It is not counted again as a house instalment.' },
+});
+const HOUSE_FORM = { payment: 'housePay', expense: 'houseCost', emi: 'houseEmi' };
+/* A message if more loan would be paid back than the bank has paid out. */
+const overpaid = (rows) => {
+  const out = rows.filter((e) => e.kind === 'payment' && e.method === 'Home loan').reduce((s, e) => s + e.amount, 0), back = rows.reduce((s, e) => s + (e.kind === 'emi' ? e.principal : 0), 0);
+  return back > out ? `This would pay back ${inr(back)} of the loan, but only ${inr(out)} is entered as paid by the bank.` : '';
+};
 /* A message if these trades would sell more shares than were held at the time. */
 const oversold = (trades) => { const h = holdings('9999-12-31', trades).find((x) => x.low < 0); return h ? `This would sell more ${h.name} shares than ${h.owner} held at that time.` : ''; };
-const TABLES = { entry: 'entries', loan: 'loans', plan: 'plans', trade: 'trades' };
+const TABLES = { entry: 'entries', loan: 'loans', plan: 'plans', trade: 'trades', house: 'house' };
 let form = null; // { kind, table, row, isNew }
 
 function openForm(kind, row = null, target = '', preset = {}) {
@@ -845,14 +1071,15 @@ function openForm(kind, row = null, target = '', preset = {}) {
   drawForm();
   if (!$('dlg').open) $('dlg').showModal();
 }
-function drawForm(message = '') {
+function drawForm(message = '', saved = '') {
   const spec = FORMS[form.kind], fields = spec.fields();
   const none = fields.find((f) => f.options && !f.options.length);
-  $('form').innerHTML = `<div class="row"><h3 id="dlgTitle">${form.isNew ? spec.title : 'Edit: ' + esc(form.row.name || form.row.code || nameOf(form.row.target))}</h3><button type="button" data-close>Close</button></div>
-    ${form.isNew ? `<div class="kinds">${Object.entries(FORMS).map(([k, f]) => `<button type="button" data-kind="${k}" aria-pressed="${k === form.kind}">${f.tab}</button>`).join('')}</div>` : ''}
+  $('form').innerHTML = `<div class="row"><h3 id="dlgTitle">${form.isNew ? spec.title : 'Edit: ' + esc(form.kind in FORMS && spec.group ? spec.title : form.row.name || form.row.code || nameOf(form.row.target))}</h3><button type="button" data-close>Close</button></div>
+    ${form.isNew ? `<div class="kinds">${Object.entries(FORMS).filter(([, f]) => f.group === spec.group).map(([k, f]) => `<button type="button" data-kind="${k}" aria-pressed="${k === form.kind}">${f.tab}</button>`).join('')}</div>` : ''}
+    ${saved ? `<p class="up" role="status">${esc(saved)}</p>` : ''}
     ${spec.hint ? `<p class="soft">${spec.hint}</p>` : ''}
     ${none ? `<p>${none.id === 'owner' ? 'Add the names of the people in Settings first.' : 'There is nothing to choose here yet.'}</p>` : fields.map(field).join('') + `<div class="err" id="fErr" role="alert">${esc(message)}</div>
-    <div class="row"><button class="go" id="fSave">Save</button>${form.isNew ? '' : '<button type="button" class="bad" data-delete>Delete</button>'}</div>`}`;
+    <div class="row"><button class="go" id="fSave">Save</button>${form.isNew ? '<button id="fNext" value="next">Save and add another</button>' : '<button type="button" class="bad" data-delete>Delete</button>'}</div>`}`;
 }
 function field(f) {
   const v = form.row[f.id] ?? (f.value ? f.value() : '');
@@ -896,6 +1123,7 @@ $('form').addEventListener('click', async (e) => {
     const used = table !== 'entries' && db.entries.filter((x) => x.target === row.id).length;
     if (used) { $('fErr').textContent = `Delete its ${used} ${used === 1 ? 'entry' : 'entries'} under "Your entries" first.${table === 'plans' ? ' If you only stopped paying, set a last instalment date.' : ''}`; return; }
     if (table === 'trades') { const bad = oversold(db.trades.filter((x) => x.id !== row.id)); if (bad) { $('fErr').textContent = `Not deleted. ${bad}`; return; } }
+    if (table === 'house') { const bad = overpaid(db.house.filter((x) => x.id !== row.id)); if (bad) { $('fErr').textContent = `Not deleted. ${bad}`; return; } }
     b.disabled = true;
     try { await remove(table, row.id); $('dlg').close(); toast('Deleted', () => save(table, old)); } catch (err) { b.disabled = false; $('fErr').textContent = 'Not deleted. ' + err.message; }
   }
@@ -904,6 +1132,8 @@ $('form').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (form.kind === 'settings') return saveSettings();
+  if (form.kind === 'bulk') return saveBulk();
+  if (form.kind === 'houseInfo') return saveHouse();
   if (!$('fSave')) return;
   readForm();
   const row = form.row, fail = (id, text) => { $('fErr').textContent = text; $('f-' + id)?.focus(); };
@@ -922,7 +1152,12 @@ $('form').addEventListener('submit', async (e) => {
     const bad = oversold([...db.trades.filter((t) => t.id !== row.id), row]);
     if (bad) return fail('quantity', bad);
   }
-  if (['entries', 'trades'].includes(form.table) && row.date > today()) return fail('date', 'The date is in the future.');
+  if (form.table === 'house') {
+    if (form.kind === 'houseEmi' && row.principal > row.amount) return fail('principal', 'This part cannot be more than the amount paid.');
+    const bad = overpaid([...db.house.filter((x) => x.id !== row.id), { ...row, kind: FORMS[form.kind].entry }]);
+    if (bad) return fail(form.kind === 'houseEmi' ? 'principal' : 'amount', bad);
+  }
+  if (['entries', 'trades', 'house'].includes(form.table) && row.date > today()) return fail('date', 'The date is in the future.');
   if (form.kind === 'repay') {
     const loan = db.loans.find((l) => l.id === row.target), old = db.entries.find((x) => x.id === row.id && x.target === row.target);
     const left = owing(loan) + (old ? old.amount : 0);
@@ -931,15 +1166,22 @@ $('form').addEventListener('submit', async (e) => {
   const before = db[form.table].find((r) => r.id === row.id);
   if (row.note === UNSURE && before && before.date !== row.date) row.note = '';
   if (form.table === 'entries') row.kind = form.kind;
+  if (form.table === 'house') { row.kind = FORMS[form.kind].entry; if (row.method === 'Home loan') row.paidBy = ''; }
+  const next = e.submitter?.id === 'fNext';
   $('fSave').disabled = true; $('fSave').textContent = 'Saving…';
+  if ($('fNext')) $('fNext').disabled = true;
   try {
     await save(form.table, row);
-    $('dlg').close();
+    if (next && $('fNext')) {
+      const { id, amount, note, quantity, price: paid, code, name, principal, ...same } = row;
+      form = { kind: form.kind, table: form.table, isNew: true, row: { id: newId(), ...same } };
+      drawForm('', `Saved${amount ? ' ' + inr(amount) : ''}. Add the next one.`);
+    } else $('dlg').close();
     toast('Saved', before ? () => save(form.table, before) : () => remove(form.table, row.id));
     if (form.table === 'plans' && !PREVIEW) prices();
     if (form.table === 'trades') shareprices().then((e) => { if (e) say('Share prices did not load. ' + e); });
   } catch (err) {
-    if ($('fSave')) { $('fSave').disabled = false; $('fSave').textContent = 'Save'; $('fErr').textContent = 'Not saved, try again. ' + err.message; }
+    if ($('fSave')) { $('fSave').disabled = false; $('fSave').textContent = 'Save'; if ($('fNext')) $('fNext').disabled = false; $('fErr').textContent = 'Not saved, try again. ' + err.message; }
   }
 });
 
@@ -957,6 +1199,70 @@ function toast(text, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.hidden = true; }, 7000);
 }
+
+/* ---------- Pasting a list of shares ---------- */
+/* One share on each line: symbol, number of shares, average price, then a name if wanted. */
+function readList(text, owner) {
+  const have = new Set(holdings(today()).filter((h) => h.qty > 0).map((h) => h.key));
+  return text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
+    const [first, qty, cost, ...name] = line.replace(/[₹@|]/g, ' ').trim().split(/\s+/);
+    let code = first.toUpperCase().replace(/^(NSE|BSE|BOM):/, ''), label = name.join(' ');
+    // The NSE company cannot list on its own exchange. Its share trades on BSE under this number.
+    if (code === 'NSE') { code = '544937'; label ||= 'National Stock Exchange (NSE)'; }
+    const number = (v) => (/^[\d,]+(\.\d+)?$/.test(v || '') ? Number(v.replace(/,/g, '')) : NaN);
+    const row = { side: 'buy', owner, exchange: /^\d{6}$/.test(code) ? 'BOM' : 'NSE', code, name: label, quantity: number(qty), price: number(cost), note: '' };
+    const key = owner + '|' + symbolOf(row);
+    const problem = !/^\d{6}$|^(?=.*[A-Z])[A-Z0-9&-]{1,20}$/.test(code) ? 'symbol not clear' : !(row.quantity >= 1) || !(row.price >= 0) ? 'needs a number of shares and a price' : '';
+    const skip = !problem && have.has(key);
+    if (!problem) have.add(key);
+    return { line, row, problem, skip };
+  });
+}
+function openBulk() {
+  if (!people().length) return openForm('trade');
+  form = { kind: 'bulk' };
+  $('form').innerHTML = `<div class="row"><h3 id="dlgTitle">Paste a list of shares</h3><button type="button" data-close>Close</button></div>
+    <p class="soft">Put one share on each line: symbol, number of shares, average price. A company name after that is optional.</p>
+    <label class="f" for="bOwner">Account of<select id="bOwner">${people().map((p) => `<option>${esc(p)}</option>`).join('')}</select></label>
+    <label class="f" for="bText">Shares<textarea id="bText" spellcheck="false" autocapitalize="characters" placeholder="INFY 10 1500.50&#10;500325 5 1290"></textarea></label>
+    <label class="f" for="bDate">Date<input id="bDate" type="date" value="${today()}"><small>Used for every line. It only affects the growth chart.</small></label>
+    <div id="bCheck" class="soft" role="status"></div><div class="err" id="fErr" role="alert"></div><button class="go" id="fSave">Add shares</button>`;
+  $('dlg').showModal();
+}
+function checkList() {
+  const list = readList($('bText').value, $('bOwner').value), good = list.filter((x) => !x.problem && !x.skip);
+  $('bCheck').innerHTML = !list.length ? '' : `${good.length} to add, ${inr(good.reduce((s, x) => s + x.row.quantity * x.row.price, 0))} paid in all.${list.filter((x) => x.skip).map((x) => `<br>${esc(x.row.code)}: already held, will be left out`).join('')}${list.filter((x) => x.problem).map((x) => `<br><span class="down">${esc(x.line)}: ${x.problem}</span>`).join('')}`;
+  return { list, good };
+}
+async function saveBulk() {
+  const { list, good } = checkList(), date = $('bDate').value;
+  if (list.some((x) => x.problem)) { $('fErr').textContent = 'Fix the lines marked above first.'; return; }
+  if (!good.length) { $('fErr').textContent = list.length ? 'All of these are already in the dashboard.' : 'Paste at least one line.'; return; }
+  if (!isDate(date) || date > today()) { $('fErr').textContent = 'Choose a date that is not in the future.'; return; }
+  const fields = ['bText', 'bOwner', 'bDate', 'fSave'];
+  for (const id of fields) $(id).disabled = true;
+  $('fErr').textContent = '';
+  let done = 0;
+  try {
+    for (const x of good) {
+      if ($('fSave')) $('fSave').textContent = `Adding ${done + 1} of ${good.length}…`;
+      await save('trades', { id: newId(), date, ...x.row });
+      done++;
+    }
+    if (form.kind === 'bulk') $('dlg').close();
+    toast(`${done} ${done === 1 ? 'share' : 'shares'} added`);
+  } catch (e) {
+    if ($('bText')) {
+      for (const id of fields) $(id).disabled = false;
+      $('fSave').textContent = 'Add shares';
+      checkList();
+      $('fErr').textContent = `${done} added, then it stopped. Press Add shares again for the rest. ${e.message}`;
+    }
+  }
+  shareprices().then((e) => { if (e) say('Share prices did not load. ' + e); });
+}
+$('bulk').onclick = openBulk;
+$('form').addEventListener('input', () => { if (form?.kind === 'bulk') checkList(); });
 
 /* ---------- Settings and start ---------- */
 function openSettings() {
@@ -979,6 +1285,27 @@ async function saveSettings() {
     $('dlg').close(); toast('Saved');
   } catch (e) { $('fSave').disabled = false; $('fErr').textContent = 'Not saved, try again. ' + e.message; }
 }
+function openHouse() {
+  form = { kind: 'houseInfo' };
+  $('form').innerHTML = `<div class="row"><h3 id="dlgTitle">House details</h3><button type="button" data-close>Close</button></div>
+    <label class="f" for="hPrice">House price (₹)<input id="hPrice" type="number" inputmode="decimal" min="1" value="${esc(setting('housePrice', ''))}"></label>
+    <label class="f" for="hName">Project or address (optional)<input id="hName" type="text" maxlength="100" value="${esc(setting('houseName', ''))}"></label>
+    <label class="f" for="hReady">Expected handover date (optional)<input id="hReady" type="date" value="${esc(setting('houseReady', ''))}"></label>
+    <div class="err" id="fErr" role="alert"></div><button class="go" id="fSave">Save</button>`;
+  $('dlg').showModal();
+}
+async function saveHouse() {
+  const cost = Number($('hPrice').value), values = { housePrice: cost, houseName: $('hName').value.trim(), houseReady: $('hReady').value };
+  if (!(cost > 0)) { $('fErr').textContent = 'Fill in the house price.'; return; }
+  $('fSave').disabled = true;
+  try {
+    for (const [id, value] of Object.entries(values)) if (String(setting(id, '')) !== String(value)) await save('settings', { id, value });
+    $('dlg').close(); toast('Saved');
+  } catch (e) { $('fSave').disabled = false; $('fErr').textContent = 'Not saved, try again. ' + e.message; }
+}
+$('houseEdit').onclick = openHouse;
+$('houseFilter').addEventListener('click', (e) => { const f = e.target.closest('[data-filter]')?.dataset.filter; if (f) { houseFilter = f; renderHouse(); $('houseFilter').querySelector(`[data-filter=${f}]`).focus(); } });
+
 async function copyLink() {
   const link = location.href.split('#')[0] + '#connect=' + encodeURIComponent(btoa(JSON.stringify(cfg)));
   try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'Copied'; } catch { $('fErr').textContent = 'Your browser did not allow copying.'; }
@@ -1009,16 +1336,17 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.open) return openForm(b.dataset.open, null, b.dataset.target);
   const row = db[TABLES[b.dataset.edit]].find((r) => r.id === b.dataset.id);
-  if (row) openForm(b.dataset.edit === 'entry' ? row.kind : b.dataset.edit, row);
+  if (row) openForm(b.dataset.edit === 'entry' ? row.kind : b.dataset.edit === 'house' ? HOUSE_FORM[row.kind] || 'houseCost' : b.dataset.edit, row);
 });
 $('refresh').onclick = refresh;
 $('settings').onclick = openSettings;
-document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg && !$('app').hidden) refresh(); });
-setInterval(() => { if (!document.hidden && cfg && !$('app').hidden) refresh(); }, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg && !$('tools').hidden) refresh(); });
+setInterval(() => { if (!document.hidden && cfg && !$('tools').hidden) refresh(); }, 5 * 60e3);
 
 function start() {
-  for (const id of ['hero', 'app', 'tools', 'fab']) $(id).hidden = false;
+  for (const id of ['tools', 'fab', 'pages']) $(id).hidden = false;
   $('setup').hidden = true;
+  showPage();
   showSliders();
   render();
   refresh();
@@ -1030,7 +1358,12 @@ if (location.hash.startsWith('#connect=')) {
   } catch { /* not a valid link */ }
   history.replaceState(null, '', location.pathname);
 }
-if (PREVIEW) { db = clean(store.get('preview') || PREVIEW); start(); }
+if (PREVIEW) {
+  const mine = store.get('preview');
+  // A preview used before the House page existed has no price yet.
+  if (mine && !mine.house) mine.settings.push(...PREVIEW.settings.filter((s) => s.id === 'housePrice'));
+  db = clean(mine || PREVIEW); start();
+}
 else if (cfg) { db = clean(store.get('db') || db); start(); }
 else $('setup').hidden = false;
 }
