@@ -176,12 +176,13 @@ main{padding-bottom:84px}#toast{bottom:84px}.ticks{font-size:13px}#chart{height:
 
 <main id="houseApp" data-page="house" hidden>
   <section class="band top"><div class="in"><div class="kpi" id="houseKpi"></div></div></section>
-  <section class="band zone"><div class="in"><p class="note" id="houseOld" hidden style="margin-bottom:20px">Your Google Sheet runs an older copy of the code. Update it in Apps Script to save house entries.</p>
+  <section class="band" style="padding-top:0"><div class="in"><div class="row"><h2>Bank loans</h2><button data-open="bankLoan">Add bank loan</button></div><p class="soft">Once a loan has a monthly instalment and a first date, each month is counted on its own.</p><div class="two even" id="bankLoans"></div></div></section>
+  <section class="band zone"><div class="in"><p class="note" id="houseOld" hidden style="margin-bottom:20px">Your Google Sheet runs an older copy of the code. Update it in Apps Script to save house entries and bank loans.</p>
     <div class="row"><h2>House entries</h2><div class="row"><button data-open="houseCost">Add expense</button><button class="go" data-open="housePay">Add instalment</button></div></div>
     <div class="chips" id="houseFilter"></div><div class="panel" id="houseLog" style="margin-top:0;padding-top:14px"></div></div></section>
   <section class="band"><div class="in two even">
     <div><h2>Other expenses</h2><p class="soft">Paperwork and other costs on top of the price</p><div class="mix" id="houseCosts"></div></div>
-    <div><div class="row"><h2>Home loan</h2><button data-open="houseEmi">Add bank payment</button></div><div id="houseLoan"></div><h2 style="margin-top:36px">Total cost</h2><div id="houseSum"></div></div>
+    <div><h2>Total cost</h2><p class="soft">What the house costs you, with expenses and loan interest</p><div id="houseSum"></div></div>
   </div></section>
 </main>
 
@@ -221,7 +222,7 @@ const short = (n) => {
 };
 
 /* ---------- Calculations ---------- */
-let db = { plans: [], entries: [], loans: [], trades: [], house: [], settings: [] };
+let db = { plans: [], entries: [], loans: [], trades: [], house: [], bankloans: [], settings: [] };
 let nav = store.get('nav') || {}; // scheme -> { from, at, rows: [[date, price], ...] }
 let quotes = store.get('quotes') || {}; // 'NSE:INFY' -> { price, prev, at }
 
@@ -757,8 +758,111 @@ $('chart').addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, Arrow
 const sizer = new ResizeObserver(() => drawChart());
 sizer.observe($('chart'));
 
+/* ---------- Bank loans ---------- */
+/* Loans from the bank. House entries saved before loans had names get a plain one. */
+function bankLoans() {
+  if (db.bankloans.length || !db.house.some((e) => e.method === 'Home loan' || e.kind === 'emi')) return db.bankloans;
+  return [{ id: '', name: 'Home loan', kind: 'stages', limit: 0, emi: 0, first: '', rate: 0, count: 0 }];
+}
+/* The loan a house entry belongs to. Entries without one go to the loan released in stages. */
+const loanOf = (e) => {
+  if (e.method !== 'Home loan' && !['emi', 'newemi'].includes(e.kind)) return null;
+  const list = bankLoans();
+  return list.find((l) => l.id === e.loan) || list.find((l) => l.kind === 'stages') || list[0] || null;
+};
+const drawn = (loan) => (loan.kind === 'stages' ? db.house.filter((e) => e.kind === 'payment' && loanOf(e) === loan).reduce((s, e) => s + e.amount, 0) : loan.limit);
+
+/* Monthly rate as a fraction: from the yearly rate, or worked out from the number of instalments. 0 if unknown. */
+function monthlyRate(loan) {
+  if (loan.rate > 0) return loan.rate / 1200;
+  if (!(loan.count > 0 && loan.emi > 0 && loan.limit > 0) || loan.emi * loan.count <= loan.limit) return 0;
+  let lo = 0, hi = 0.1;
+  for (let i = 0; i < 60; i++) {
+    const r = (lo + hi) / 2;
+    if ((loan.emi * (1 - (1 + r) ** -loan.count)) / r > loan.limit) lo = r; else hi = r;
+  }
+  return lo;
+}
+const monthsOn = (first, n) => { const [y, m, d] = first.split('-').map(Number); return iso(new Date(y, m - 1 + n, Math.min(d, new Date(y, m + n, 0).getDate()))); };
+const daysTo = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+
+/* Follows one loan day by day: money released, monthly instalments and extra payments.
+   With `ahead`, it runs to the last instalment, as if the rest of the loan were released today. */
+function loanState(loan, ahead = false) {
+  const now = today(), r = monthlyRate(loan), first = isDate(loan.first) ? loan.first : '';
+  const mine = db.house.filter((e) => isDate(e.date) && loanOf(e) === loan);
+  const changes = mine.filter((e) => e.kind === 'newemi').sort((a, b) => (a.date < b.date ? -1 : 1));
+  const emiOn = (date) => Number(changes.filter((e) => e.date <= date).pop()?.amount ?? loan.emi) || 0;
+  const events = [];
+  if (loan.kind === 'stages') for (const e of mine) { if (e.kind === 'payment') events.push([e.date, 0, e.amount]); }
+  else events.push([[first ? monthsOn(first, -1) : now, ...mine.map((e) => e.date)].sort()[0], 0, loan.limit]);
+  if (ahead && loan.kind === 'stages') events.push([now, 0, Math.max(0, loan.limit - drawn(loan))]);
+  for (const e of mine) if (e.kind === 'emi') events.push([e.date, 1, e.amount, e.principal]);
+  if (first) for (let n = 0; n < 600; n++) { const d = monthsOn(first, n); if (!ahead && d > now) break; events.push([d, 2, n]); }
+  events.sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? -1 : 1));
+
+  const s = { rate: r, out: 0, left: 0, paid: 0, interest: 0, times: 0, emi: emiOn(now), next: '', end: '', closes: false };
+  let due = 0, at = events[0]?.[0], split = true;
+  for (const [date, kind, a, principal] of events) {
+    // Interest runs month by month between instalments, and by the day before the first one.
+    const from = first && at >= monthsOn(first, -1) ? 1 / 30.4375 : 12 / 365;
+    let part = daysTo(at, date) * from;
+    if (kind === 2) {
+      const start = monthsOn(first, a - 1);
+      part = daysTo(at > start ? at : start, date) / daysTo(start, date) + (at < start ? daysTo(at, start) * (12 / 365) : 0);
+    } else if (first && at >= monthsOn(first, -1)) {
+      let n = 0; while (monthsOn(first, n) <= at) n++;
+      part = daysTo(at, date) / daysTo(monthsOn(first, n - 1), monthsOn(first, n));
+    }
+    due += s.left * r * part;
+    at = date;
+    if (kind === 0) { s.out += a; s.left += a; } else if (kind === 1) {
+      s.paid += a;
+      if (principal === '') { // a monthly instalment added by hand: interest first, the rest off the loan
+        s.times++;
+        if (r) { const charge = Math.min(a, due); due -= charge; s.interest += charge; s.left = Math.max(0, s.left - (a - charge)); } else split = false;
+      } else { const cut = Math.min(principal, s.left); s.left -= cut; s.interest += a - cut; due = Math.max(0, due - (a - cut)); }
+    } else {
+      const emi = emiOn(date);
+      if (!emi || s.left < 0.5 || (r && s.left + due < 0.5)) continue;
+      const pay = r ? Math.min(emi, s.left + due) : emi, charge = Math.min(pay, due);
+      s.paid += pay; s.times++; s.end = date;
+      if (!r) split = false;
+      if (r) { s.interest += charge; s.left -= pay - charge; due -= charge; }
+    }
+  }
+  s.known = split; // false if some of the money paid cannot be divided into interest and loan
+  s.closes = r > 0 && s.left < 0.5;
+  if (first && s.emi && !s.closes) for (let n = 0; n < 1200; n++) if (monthsOn(first, n) > now) { s.next = monthsOn(first, n); break; }
+  if (first && !s.next && first > now) s.next = first;
+  return s;
+}
+/* What is still missing before the interest can be worked out. */
+const loanGaps = (loan, s) => [!(s.emi > 0) && 'the monthly instalment', !isDate(loan.first) && 'the first instalment date', !s.rate && 'the interest rate or the number of instalments'].filter(Boolean);
+
+function renderLoans() {
+  const list = bankLoans();
+  $('bankLoans').innerHTML = list.map((l) => {
+    const s = loanState(l), end = loanState(l, true), gaps = loanGaps(l, s), staged = l.kind === 'stages', wait = Math.max(0, l.limit - s.out);
+    const rows = [
+      ['Monthly instalment', s.emi ? inr(s.emi) : 'Not set'],
+      ['Next instalment', s.next ? day(s.next) : !isDate(l.first) ? 'Date not set' : s.emi ? 'None' : 'Set the amount first'],
+      ['Paid to the bank so far', `${inr(s.paid)}${s.times ? ` in ${s.times} ${s.times === 1 ? 'instalment' : 'instalments'}` : ''}`],
+      ['Interest in that', s.known ? inr(s.interest) : 'Not known yet'],
+      ...(gaps.length ? [] : end.closes ? [['Last instalment', `About ${month(parse(end.end))}`], ['Interest over the whole loan', `About ${inr(end.interest)}`]] : [['Last instalment', 'Instalment is too low to clear it']]),
+    ];
+    return `<div class="panel"><div class="row head"><h3>${esc(l.name)}</h3><h3>${s.known ? '' : 'Up to '}${inr(s.left)} left</h3></div>
+      <div class="meter" role="img" aria-label="${inr(s.out)} received of ${inr(l.limit)}" style="margin-top:16px"><i style="width:${l.limit ? Math.min(100, (s.out / l.limit) * 100) : 0}%"></i></div>
+      <p class="soft">${staged ? `Bank has paid the builder ${inr(s.out)}${l.limit ? ` of ${inr(l.limit)}. ${inr(wait)} still to come.` : '.'}` : `Received in full, ${inr(l.limit)}.`}</p>
+      <table><tbody>${rows.map(([a, b]) => `<tr><td>${a}</td><td class="num">${esc(b)}</td></tr>`).join('')}</tbody></table>
+      ${staged && !gaps.length && wait ? '<p class="soft" style="margin-top:8px">The last two lines assume the bank releases the rest today.</p>' : ''}
+      ${gaps.length && l.id ? `<p class="note" style="margin-top:14px">To work out the interest, add ${gaps.join(', ').replace(/, ([^,]*)$/, ' and $1')}. <button class="link" style="min-height:0;padding:0" data-edit="bankLoan" data-id="${esc(l.id)}">Add details</button></p>` : ''}
+      ${l.id ? `<div class="acts row" style="justify-content:flex-start;gap:4px 22px;margin-top:6px">${staged ? `<button class="link" data-open="housePay" data-loan="${esc(l.id)}">Bank paid the builder</button>` : ''}<button class="link" data-open="houseEmi" data-loan="${esc(l.id)}">Add payment</button><button class="link" data-open="newEmi" data-loan="${esc(l.id)}">${s.emi ? 'Change' : 'Set'} instalment</button><button class="link" data-edit="bankLoan" data-id="${esc(l.id)}">Edit</button></div>` : ''}</div>`;
+  }).join('') || '<p class="empty">No bank loans yet.</p>';
+}
+
 /* ---------- House ---------- */
-const HOUSE_KIND = { payment: 'Instalment', expense: 'Expense', emi: 'Paid to the bank' };
+const HOUSE_KIND = { payment: 'Instalment', expense: 'Expense', emi: 'Paid to the bank', newemi: 'New monthly instalment' };
 let oldHouse = false; // the Sheet still runs a Code.gs from before the House page
 let houseFilter = 'all';
 function houseTotals() {
@@ -766,8 +870,12 @@ function houseTotals() {
   const cost = Number(setting('housePrice', 0)) || 0;
   const loan = sum((e) => e.kind === 'payment' && e.method === 'Home loan');
   const own = sum((e) => e.kind === 'payment') - loan;
-  const other = sum((e) => e.kind === 'expense'), bank = sum((e) => e.kind === 'emi'), principal = sum((e) => e.kind === 'emi', 'principal');
-  return { cost, loan, own, paid: own + loan, left: Math.max(0, cost - own - loan), other, bank, principal, interest: bank - principal, owed: loan - principal };
+  const other = sum((e) => e.kind === 'expense'), otherLoan = sum((e) => e.kind === 'expense' && e.method === 'Home loan');
+  const list = bankLoans(), states = list.map((l) => loanState(l)), ends = list.map((l) => loanState(l, true));
+  const all = (rows, k) => rows.reduce((s, x) => s + x[k], 0);
+  return { cost, loan, own, paid: own + loan, left: Math.max(0, cost - own - loan), other, bank: all(states, 'paid'), interest: all(states, 'interest'), owed: all(states, 'left'), out: all(states, 'out'),
+    pocket: own + other - otherLoan + all(states, 'paid'), loans: list.length, known: states.every((x) => x.known),
+    final: ends.length && ends.every((x) => x.closes) ? all(ends, 'interest') : null };
 }
 function renderHouse() {
   const h = houseTotals(), pct = h.cost ? (h.paid / h.cost) * 100 : 0;
@@ -778,12 +886,12 @@ function renderHouse() {
   $('houseAbout').textContent = [name, 'under construction', isDate(ready) ? `expected ${month(parse(ready))}` : ''].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase());
   const part = (v) => (h.cost ? Math.max(0, Math.min(100, (v / Math.max(h.cost, h.paid)) * 100)) : 0);
   $('houseBar').innerHTML = (h.own ? `<i style="width:${part(h.own)}%"></i>` : '') + (h.loan ? `<i class="loan" style="width:${part(h.loan)}%"></i>` : '');
-  $('houseKey').innerHTML = `<span><i class="dot own"></i>Own money ${inr(h.own)}</span><span><i class="dot loan"></i>Home loan ${inr(h.loan)}</span><span><i class="dot rest"></i>Left to pay ${inr(h.left)}</span>`;
+  $('houseKey').innerHTML = `<span><i class="dot own"></i>Own money ${inr(h.own)}</span><span><i class="dot loan"></i>Bank loan ${inr(h.loan)}</span><span><i class="dot rest"></i>Left to pay ${inr(h.left)}</span>`;
   $('houseKpi').innerHTML = [
     ['Left to pay', short(h.left), 'of the house price'],
     ['Other expenses', short(h.other), 'on top of the price'],
-    ['Home loan left', short(h.owed), h.loan ? `of ${short(h.loan)} the bank has paid` : 'no loan payment yet'],
-    ['From your own pocket', short(h.own + h.other + h.bank), 'instalments, expenses and bank payments'],
+    ['Bank loans to pay back', short(h.owed), h.out ? `of ${short(h.out)} received so far` : 'no loan money yet'],
+    ['From your own pocket', short(h.pocket), 'to the builder, for expenses and to the bank'],
   ].map(([a, b, c]) => `<div><div>${a}</div><div class="big">${esc(b)}</div><div class="soft">${esc(c)}</div></div>`).join('');
 
   const groups = {};
@@ -791,17 +899,19 @@ function renderHouse() {
   const top = Math.max(...Object.values(groups), 1);
   $('houseCosts').innerHTML = Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
     `<div><div class="row"><span>${esc(k)}</span><b class="num">${inr(v)}</b></div><div class="t"><i style="width:${(v / top) * 100}%"></i></div></div>`).join('') || '<p class="empty">No expenses yet. Add paperwork, registration and other costs here.</p>';
-  $('houseSum').innerHTML = `<table><tbody>${[['House price', h.cost], ['Other expenses so far', h.other], ['Loan interest and charges so far', h.interest], ['Total cost of the house so far', h.cost + h.other + h.interest]].map(([a, b], i) =>
-    i === 3 ? `<tr><th>${a}</th><th class="num">${inr(b)}</th></tr>` : `<tr><td>${a}</td><td class="num">${inr(b)}</td></tr>`).join('')}</tbody></table>`;
-  $('houseLoan').innerHTML = `<table><tbody>${[['Paid to the builder by the bank', h.loan], ['Paid to the bank by you', h.bank], ['of that, loan amount', h.principal], ['of that, interest and charges', h.interest]].map(([a, b]) => `<tr><td>${a}</td><td class="num">${inr(b)}</td></tr>`).join('')}<tr><th>Loan left to pay back</th><th class="num">${inr(h.owed)}</th></tr></tbody></table>`;
-
+  const total = (a, b) => `<tr><th>${a}</th><th class="num">${inr(b)}</th></tr>`, plain = (a, b) => `<tr><td>${a}</td><td class="num">${b}</td></tr>`;
+  const soFar = h.cost + h.other + h.interest;
+  $('houseSum').innerHTML = `<table><tbody>${plain('Full house price', inr(h.cost))}${plain('Other expenses so far', inr(h.other))}${plain('Loan interest so far', h.known ? inr(h.interest) : 'Not known yet')}${total(h.known ? 'Total so far' : 'Total so far, without interest', soFar)}
+    ${h.final === null ? '' : plain('Loan interest still to come', 'About ' + inr(h.final - h.interest)) + total('Total when the loans are finished, about', h.cost + h.other + h.final)}</tbody></table>
+    ${h.loans && h.final === null ? '<p class="soft" style="margin-top:10px">The final total, with all loan interest, shows here once the details of each loan are filled in above.</p>' : ''}`;
+  renderLoans();
   $('houseOld').hidden = !oldHouse;
-  const list = db.house.filter((e) => houseFilter === 'all' || e.kind === houseFilter).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const list = db.house.filter((e) => houseFilter === 'all' || e.kind === houseFilter || (houseFilter === 'emi' && e.kind === 'newemi')).sort((a, b) => (a.date < b.date ? 1 : -1));
   $('houseFilter').innerHTML = [['all', 'All'], ['payment', 'Instalments'], ['expense', 'Expenses'], ['emi', 'Bank payments']].map(([k, t]) => `<button data-filter="${k}" aria-pressed="${k === houseFilter}">${t}</button>`).join('');
   const line = (e) => `<div class="item"><div><b>${esc(e.kind === 'expense' ? e.category || 'Expense' : HOUSE_KIND[e.kind] || e.kind)}</b>
-    <div class="soft">${esc([day(e.date), e.method, e.paidBy && `paid by ${e.paidBy}`].filter(Boolean).join(', '))}${e.kind === 'emi' && e.principal ? `, ${inr(e.principal)} off the loan` : ''}</div>${e.note ? `<div class="soft">${esc(e.note)}</div>` : ''}</div>
-    <div class="r"><b class="num">${inr(e.amount)}</b><div><button class="link small" data-edit="house" data-id="${esc(e.id)}" aria-label="Edit ${esc(day(e.date))} entry">Edit</button></div></div></div>`;
-  $('houseLog').innerHTML = (list.length ? `<p class="soft">${list.length} ${list.length === 1 ? 'entry' : 'entries'}${houseFilter === 'all' ? '' : `, ${inr(list.reduce((s, e) => s + e.amount, 0))} in all`}</p>` : '') +
+    <div class="soft">${esc([day(e.date), loanOf(e)?.name || e.method, e.paidBy && `paid by ${e.paidBy}`].filter(Boolean).join(', '))}${e.kind === 'emi' && e.principal ? `, ${inr(e.principal)} off the loan` : ''}</div>${e.note ? `<div class="soft">${esc(e.note)}</div>` : ''}</div>
+    <div class="r"><b class="num">${inr(e.amount)}${e.kind === 'newemi' ? ' a month' : ''}</b><div><button class="link small" data-edit="house" data-id="${esc(e.id)}" aria-label="Edit ${esc(day(e.date))} entry">Edit</button></div></div></div>`;
+  $('houseLog').innerHTML = (list.length ? `<p class="soft">${list.length} ${list.length === 1 ? 'entry' : 'entries'}${['all', 'emi'].includes(houseFilter) ? '' : `, ${inr(list.reduce((s, e) => s + e.amount, 0))} in all`}</p>` : '') +
     (list.slice(0, 12).map(line).join('') || '<p class="empty">Nothing here yet. Add the instalments you have already paid, with their dates.</p>') +
     (list.length > 12 ? `<details><summary>Show ${list.length - 12} older</summary>${list.slice(12).map(line).join('')}</details>` : '');
   drawHouse(pct);
@@ -931,8 +1041,9 @@ async function call(action, data = {}, conn = cfg) {
   return body.result;
 }
 const clean = (d) => {
-  for (const t of ['plans', 'entries', 'loans', 'trades', 'house', 'settings']) d[t] ||= [];
-  for (const e of d.house) { e.amount = Number(e.amount) || 0; e.principal = Number(e.principal) || 0; }
+  for (const t of ['plans', 'entries', 'loans', 'trades', 'house', 'bankloans', 'settings']) d[t] ||= [];
+  for (const l of d.bankloans) for (const k of ['limit', 'emi', 'rate', 'count']) l[k] = Number(l[k]) || 0;
+  for (const e of d.house) { e.amount = Number(e.amount) || 0; e.principal = e.principal === '' || e.principal === undefined ? '' : Number(e.principal) || 0; }
   for (const p of d.plans) { p.monthly = Number(p.monthly) || 0; p.scheme = String(p.scheme || ''); }
   for (const t of d.trades) { t.quantity = Number(t.quantity) || 0; t.price = Number(t.price) || 0; t.code = String(t.code); }
   for (const r of [...d.entries, ...d.loans]) r.amount = Number(r.amount) || 0;
@@ -948,7 +1059,7 @@ async function refresh() {
   say('Updating…');
   try {
     const loaded = await call('load');
-    const old = !loaded.trades, noHouse = !loaded.house;
+    const old = !loaded.trades, noHouse = !loaded.bankloans;
     const fresh = clean(loaded);
     if (before !== writes) return refresh();
     db = fresh;
@@ -1044,26 +1155,45 @@ FORMS.trade = { tab: 'Buy or sell shares', title: 'Buy or sell shares', table: '
   { id: 'date', label: 'Date', type: 'date', required: true, value: today, small: 'If you bought on many days, the first date is fine.' }, F.note] };
 const payer = () => ({ id: 'paidBy', label: 'Paid by', options: [...people(), 'Both of us'].map((p) => [p, p]) });
 const HOUSE_COSTS = ['Paperwork and legal', 'Stamp duty', 'Registration', 'GST', 'Home loan charges', 'Brokerage', 'Maintenance deposit', 'Interior and furniture', 'Other'];
+const PAY = ['Cash', 'Bank transfer or cheque'].map((x) => [x, x]);
+const loanChoice = (l) => ['loan:' + l.id, l.name];
+const whichLoan = () => ({ id: 'loan', label: 'Loan', options: bankLoans().filter((l) => l.id).map((l) => [l.id, l.name]) });
 Object.assign(FORMS, {
   housePay: { group: 'house', tab: 'Instalment', title: 'House instalment', table: 'house', entry: 'payment', fields: () => [F.amount('Amount (₹)'), F.date('Date paid'),
-    { id: 'method', label: 'Paid with', options: ['Cash', 'Bank transfer or cheque', 'Home loan'].map((x) => [x, x]) }, payer(), F.note],
-    hint: 'Money that goes to the builder as part of the house price. Choose Home loan when the bank paid the builder.' },
+    { id: 'method', label: 'Paid with', options: [...PAY, ...bankLoans().map(loanChoice)] }, payer(), F.note],
+    hint: 'Money that goes to the builder as part of the house price. Choose the loan when the money came from the bank.' },
   houseCost: { group: 'house', tab: 'Expense', title: 'House expense', table: 'house', entry: 'expense', fields: () => [
     { id: 'category', label: 'Expense for', options: HOUSE_COSTS.map((x) => [x, x]) }, F.amount('Amount (₹)'), F.date('Date paid'),
-    { id: 'method', label: 'Paid with', options: ['Cash', 'Bank transfer or cheque'].map((x) => [x, x]) }, payer(), F.note], hint: 'Costs on top of the house price.' },
-  houseEmi: { group: 'house', tab: 'Bank payment', title: 'Payment to the bank', table: 'house', entry: 'emi', fields: () => [F.amount('Amount paid to the bank (₹)'),
-    { id: 'principal', label: 'Part that reduces the loan (₹)', type: 'number', min: 0, required: true, value: () => 0, small: 'Called principal on the bank statement. Use 0 if you pay only interest for now.' }, F.date('Date paid'), payer(), F.note],
-    hint: 'Your EMI or interest on the home loan. It is not counted again as a house instalment.' },
+    { id: 'method', label: 'Paid with', options: [...PAY, ...bankLoans().filter((l) => l.kind !== 'stages').map(loanChoice)] }, payer(), F.note], hint: 'Costs on top of the house price.' },
+  houseEmi: { group: 'house', tab: 'Bank payment', title: 'Payment to the bank', table: 'house', entry: 'emi', fields: () => [whichLoan(), F.amount('Amount (₹)'),
+    { id: 'principal', label: 'Part that reduces the loan (₹)', type: 'number', min: 0, small: 'Leave empty for a monthly instalment. For an extra part-payment, use the full amount. For bank charges, use 0.' }, F.date('Date paid'), payer(), F.note],
+    hint: 'If the loan has a monthly instalment set, those payments are counted on their own. Add only extra ones here. If it has none, add each payment.' },
+  newEmi: { group: 'house', tab: 'EMI changed', title: 'New monthly instalment', table: 'house', entry: 'newemi', later: true, fields: () => [whichLoan(), F.amount('New monthly amount (₹)'), F.date('From this date'), F.note],
+    hint: 'Use this when the bank changes the amount, for example after it releases more money. Earlier months keep the old amount.' },
+  bankLoan: { group: 'house', tab: 'New bank loan', title: 'Bank loan', table: 'bankloans', fields: () => [
+    { id: 'name', label: 'Name', type: 'text', required: true }, { id: 'kind', label: 'How the bank pays it', options: [['full', 'All at once'], ['stages', 'In stages, to the builder']] },
+    { id: 'limit', label: 'Full loan amount (₹)', type: 'number', min: 1, required: true }, { id: 'emi', label: 'Monthly instalment (₹)', type: 'number', min: 0, small: 'Leave empty if the bank has not told you yet.' },
+    { id: 'first', label: 'First instalment date', type: 'date', small: 'Later instalments use the same day of the month.' },
+    { id: 'rate', label: 'Interest rate (% a year)', type: 'number', min: 0 }, { id: 'count', label: 'Number of monthly instalments', type: 'number', min: 0, small: 'The rate or the number of instalments is enough. If both are filled in, the rate is used.' }, F.note] },
 });
-const HOUSE_FORM = { payment: 'housePay', expense: 'houseCost', emi: 'houseEmi' };
-/* A message if more loan would be paid back than the bank has paid out. */
-const overpaid = (rows) => {
-  const out = rows.filter((e) => e.kind === 'payment' && e.method === 'Home loan').reduce((s, e) => s + e.amount, 0), back = rows.reduce((s, e) => s + (e.kind === 'emi' ? e.principal : 0), 0);
-  return back > out ? `This would pay back ${inr(back)} of the loan, but only ${inr(out)} is entered as paid by the bank.` : '';
+const HOUSE_FORM = { payment: 'housePay', expense: 'houseCost', emi: 'houseEmi', newemi: 'newEmi' };
+/* A message if a loan would release or get back more than it can, once `rows` are the house entries. */
+const badLoan = (rows) => {
+  const real = db.house;
+  db.house = rows;
+  try {
+    for (const l of bankLoans()) {
+      const out = drawn(l), back = rows.filter((e) => e.kind === 'emi' && loanOf(e) === l).reduce((s, e) => s + Number(e.principal), 0);
+      const used = rows.filter((e) => e.method === 'Home loan' && loanOf(e) === l).reduce((s, e) => s + e.amount, 0);
+      if (l.limit && used > l.limit) return `This comes to ${inr(used)} from "${l.name}", but the loan is only ${inr(l.limit)}.`;
+      if (back > out) return `This would pay back ${inr(back)} of "${l.name}", but only ${inr(out)} has been received.`;
+    }
+    return '';
+  } finally { db.house = real; }
 };
 /* A message if these trades would sell more shares than were held at the time. */
 const oversold = (trades) => { const h = holdings('9999-12-31', trades).find((x) => x.low < 0); return h ? `This would sell more ${h.name} shares than ${h.owner} held at that time.` : ''; };
-const TABLES = { entry: 'entries', loan: 'loans', plan: 'plans', trade: 'trades', house: 'house' };
+const TABLES = { entry: 'entries', loan: 'loans', plan: 'plans', trade: 'trades', house: 'house', bankLoan: 'bankloans' };
 let form = null; // { kind, table, row, isNew }
 
 function openForm(kind, row = null, target = '', preset = {}) {
@@ -1078,11 +1208,13 @@ function drawForm(message = '', saved = '') {
     ${form.isNew ? `<div class="kinds">${Object.entries(FORMS).filter(([, f]) => f.group === spec.group).map(([k, f]) => `<button type="button" data-kind="${k}" aria-pressed="${k === form.kind}">${f.tab}</button>`).join('')}</div>` : ''}
     ${saved ? `<p class="up" role="status">${esc(saved)}</p>` : ''}
     ${spec.hint ? `<p class="soft">${spec.hint}</p>` : ''}
-    ${none ? `<p>${none.id === 'owner' ? 'Add the names of the people in Settings first.' : 'There is nothing to choose here yet.'}</p>` : fields.map(field).join('') + `<div class="err" id="fErr" role="alert">${esc(message)}</div>
+    ${none?.id === 'loan' ? '<p>Add the bank loan first.</p>' : none ? `<p>${none.id === 'owner' ? 'Add the names of the people in Settings first.' : 'There is nothing to choose here yet.'}</p>` : fields.map(field).join('') + `<div class="err" id="fErr" role="alert">${esc(message)}</div>
     <div class="row"><button class="go" id="fSave">Save</button>${form.isNew ? '<button id="fNext" value="next">Save and add another</button>' : '<button type="button" class="bad" data-delete>Delete</button>'}</div>`}`;
 }
 function field(f) {
-  const v = form.row[f.id] ?? (f.value ? f.value() : '');
+  let v = form.row[f.id] ?? (f.value ? f.value() : '');
+  if (f.id === 'method' && v === 'Home loan') v = 'loan:' + (loanOf({ ...form.row, kind: 'payment' })?.id ?? '');
+  if (form.table === 'bankloans' && v === 0) v = '';
   if (f.fund) return `<div class="f"><label for="q">${f.label}</label><div id="picked">${picked()}</div>
     <div class="row" style="flex-wrap:nowrap"><input id="q" type="search" placeholder="Fund name, such as HDFC flexi cap direct"><button type="button" id="find">Search</button></div><div id="found" role="status"></div><small>Match the exact name on your statement, including Direct or Regular, and Growth.</small></div>`;
   if (f.options) return `<label class="f" for="f-${f.id}">${f.label}<select id="f-${f.id}">${f.options.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -1120,10 +1252,10 @@ $('form').addEventListener('click', async (e) => {
   else if (b.id === 'leave') { store.del('cfg'); store.del('db'); store.del('nav'); store.del('quotes'); location.reload(); }
   else if ('delete' in b.dataset) {
     const { table, row } = form, old = db[table].find((r) => r.id === row.id);
-    const used = table !== 'entries' && db.entries.filter((x) => x.target === row.id).length;
-    if (used) { $('fErr').textContent = `Delete its ${used} ${used === 1 ? 'entry' : 'entries'} under "Your entries" first.${table === 'plans' ? ' If you only stopped paying, set a last instalment date.' : ''}`; return; }
+    const used = table !== 'entries' && (table === 'bankloans' ? db.house.filter((x) => x.loan === row.id) : db.entries.filter((x) => x.target === row.id)).length;
+    if (used) { $('fErr').textContent = `Delete its ${used} ${used === 1 ? 'entry' : 'entries'} under "${table === 'bankloans' ? 'House entries' : 'Your entries'}" first.${table === 'plans' ? ' If you only stopped paying, set a last instalment date.' : ''}`; return; }
     if (table === 'trades') { const bad = oversold(db.trades.filter((x) => x.id !== row.id)); if (bad) { $('fErr').textContent = `Not deleted. ${bad}`; return; } }
-    if (table === 'house') { const bad = overpaid(db.house.filter((x) => x.id !== row.id)); if (bad) { $('fErr').textContent = `Not deleted. ${bad}`; return; } }
+    if (table === 'house') { const bad = badLoan(db.house.filter((x) => x.id !== row.id)); if (bad) { $('fErr').textContent = `Not deleted. ${bad}`; return; } }
     b.disabled = true;
     try { await remove(table, row.id); $('dlg').close(); toast('Deleted', () => save(table, old)); } catch (err) { b.disabled = false; $('fErr').textContent = 'Not deleted. ' + err.message; }
   }
@@ -1154,10 +1286,11 @@ $('form').addEventListener('submit', async (e) => {
   }
   if (form.table === 'house') {
     if (form.kind === 'houseEmi' && row.principal > row.amount) return fail('principal', 'This part cannot be more than the amount paid.');
-    const bad = overpaid([...db.house.filter((x) => x.id !== row.id), { ...row, kind: FORMS[form.kind].entry }]);
+    if (row.method?.startsWith('loan:')) { row.loan = row.method.slice(5); row.method = 'Home loan'; row.paidBy = ''; } else if (row.method) row.loan = '';
+    const bad = badLoan([...db.house.filter((x) => x.id !== row.id), { ...row, kind: FORMS[form.kind].entry }]);
     if (bad) return fail(form.kind === 'houseEmi' ? 'principal' : 'amount', bad);
   }
-  if (['entries', 'trades', 'house'].includes(form.table) && row.date > today()) return fail('date', 'The date is in the future.');
+  if (['entries', 'trades', 'house'].includes(form.table) && !FORMS[form.kind].later && row.date > today()) return fail('date', 'The date is in the future.');
   if (form.kind === 'repay') {
     const loan = db.loans.find((l) => l.id === row.target), old = db.entries.find((x) => x.id === row.id && x.target === row.target);
     const left = owing(loan) + (old ? old.amount : 0);
@@ -1166,14 +1299,14 @@ $('form').addEventListener('submit', async (e) => {
   const before = db[form.table].find((r) => r.id === row.id);
   if (row.note === UNSURE && before && before.date !== row.date) row.note = '';
   if (form.table === 'entries') row.kind = form.kind;
-  if (form.table === 'house') { row.kind = FORMS[form.kind].entry; if (row.method === 'Home loan') row.paidBy = ''; }
+  if (form.table === 'house') row.kind = FORMS[form.kind].entry;
   const next = e.submitter?.id === 'fNext';
   $('fSave').disabled = true; $('fSave').textContent = 'Saving…';
   if ($('fNext')) $('fNext').disabled = true;
   try {
     await save(form.table, row);
     if (next && $('fNext')) {
-      const { id, amount, note, quantity, price: paid, code, name, principal, ...same } = row;
+      const { id, amount, note, quantity, price: paid, code, name, principal, limit, emi, first, rate, count, ...same } = row;
       form = { kind: form.kind, table: form.table, isNew: true, row: { id: newId(), ...same } };
       drawForm('', `Saved${amount ? ' ' + inr(amount) : ''}. Add the next one.`);
     } else $('dlg').close();
@@ -1334,7 +1467,7 @@ document.addEventListener('click', (e) => {
     const h = holdings(today()).find((x) => x.key === b.dataset.key);
     return h && openForm('trade', null, '', { side: b.dataset.side, owner: h.owner, exchange: h.exchange, code: h.code, name: h.name });
   }
-  if (b.dataset.open) return openForm(b.dataset.open, null, b.dataset.target);
+  if (b.dataset.open) return openForm(b.dataset.open, null, b.dataset.target, b.dataset.loan ? { loan: b.dataset.loan, ...(b.dataset.open === 'housePay' && { method: 'Home loan' }) } : {});
   const row = db[TABLES[b.dataset.edit]].find((r) => r.id === b.dataset.id);
   if (row) openForm(b.dataset.edit === 'entry' ? row.kind : b.dataset.edit === 'house' ? HOUSE_FORM[row.kind] || 'houseCost' : b.dataset.edit, row);
 });
@@ -1362,6 +1495,7 @@ if (PREVIEW) {
   const mine = store.get('preview');
   // A preview used before the House page existed has no price yet.
   if (mine && !mine.house) mine.settings.push(...PREVIEW.settings.filter((s) => s.id === 'housePrice'));
+  if (mine && !mine.bankloans) { mine.bankloans = PREVIEW.bankloans; mine.house = [...(mine.house || []), ...PREVIEW.house.filter((p) => !mine.house?.some((e) => e.kind === 'payment' && e.amount === p.amount))]; }
   db = clean(mine || PREVIEW); start();
 }
 else if (cfg) { db = clean(store.get('db') || db); start(); }
